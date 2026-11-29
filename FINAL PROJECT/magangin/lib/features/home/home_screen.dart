@@ -459,7 +459,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           IconButton(
             onPressed: () {
-              _showMessage('Notifikasi belum tersedia.');
+              context.push('/notifications');
             },
             icon: const Icon(
               Icons.notifications_none,

@@ -1,8 +1,13 @@
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../repositories/interfaces/auth_repository.dart';
+import '../../models/profile.dart';
 import 'search_result_screen.dart';
 import 'detail_job_screen.dart';
 import 'saved_jobs_store.dart';
 import 'saved_jobs_screen.dart';
+import 'package:go_router/go_router.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -13,6 +18,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
+
+  Profile? _currentProfile;
+  bool _isLoadingProfile = true;
 
   final Set<int> _savedJobs = {};
 
@@ -28,6 +36,36 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color locationChip = Color(0xFFF1F5F9);
   static const Color workChip = Color(0xFFE0E7FF);
   static const Color paidChip = Color(0xFFFFEDD5);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final authRepository = Provider.of<AuthRepository>(
+        context,
+        listen: false,
+      );
+
+      final profile = await authRepository.currentProfile();
+
+      if (!mounted) return;
+
+      setState(() {
+        _currentProfile = profile;
+        _isLoadingProfile = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoadingProfile = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -446,6 +484,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // GREETING
   Widget _buildGreeting() {
+    final String userName =
+        _currentProfile?.fullName.split(' ').first ?? 'Pengguna';
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
       child: Row(
@@ -463,9 +504,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                const Text(
-                  'Hello Andi 👋',
-                  style: TextStyle(
+                Text(
+                  _isLoadingProfile
+                      ? 'Hello...'
+                      : 'Hello $userName 👋',
+                  style: const TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 22,
                     fontWeight: FontWeight.w700,

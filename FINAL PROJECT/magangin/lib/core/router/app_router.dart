@@ -6,6 +6,7 @@ import '../../features/auth/splash_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/register_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/home/recommendations_screen.dart';
 import '../../features/discover/notification_screen.dart';
 import '../../repositories/interfaces/auth_repository.dart';
 import 'placeholder_screen.dart';
@@ -102,6 +103,12 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/home',
       builder: (context, state) => const HomeScreen(),
+    ),
+
+    GoRoute(
+      path: '/recommendations',
+      builder: (context, state) =>
+      const RecommendationScreen(),
     ),
 
     GoRoute(
@@ -208,6 +215,7 @@ final GoRouter appRouter = GoRouter(
 bool _isStudentRoute(String path) {
   const studentRoutes = [
     '/home',
+    '/recommendations',
     '/explore',
     '/search',
     '/saved',

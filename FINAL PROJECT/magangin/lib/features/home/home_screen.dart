@@ -660,7 +660,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               TextButton(
                 onPressed: () {
-                  _showMessage('Semua rekomendasi belum tersedia.');
+                  context.push('/recommendations');
                 },
                 child: const Text(
                   'Lihat semua',

@@ -1,13 +1,12 @@
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../repositories/interfaces/saved_job_repository.dart';
 
 class DetailJobScreen extends StatefulWidget {
   final Map<String, dynamic>? job;
 
-  const DetailJobScreen({
-    super.key,
-    this.job,
-  });
+  const DetailJobScreen({super.key, this.job});
 
   @override
   State<DetailJobScreen> createState() => _DetailJobScreenState();
@@ -15,6 +14,8 @@ class DetailJobScreen extends StatefulWidget {
 
 class _DetailJobScreenState extends State<DetailJobScreen> {
   bool _isSaved = false;
+  bool _isSaving = false;
+  bool _isLoadingSavedStatus = true;
 
   static const Color background = Color(0xFFF0F5FC);
   static const Color white = Color(0xFFFFFFFF);
@@ -27,36 +28,110 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
   static const Color paidBg = Color(0xFFFFEDD5);
   static const Color paidText = Color(0xFF9A3412);
 
-  String get _position =>
-      widget.job?['position'] ?? 'UI/UX Designer Intern';
+  String? get _jobId => widget.job?['id']?.toString();
+
+  String get _position => widget.job?['position'] ?? 'UI/UX Designer Intern';
 
   String get _company =>
       widget.job?['company'] ?? 'PT Kreasi Digital Nusantara';
 
-  String get _location =>
-      widget.job?['location'] ?? 'Jakarta Selatan';
+  String get _location => widget.job?['location'] ?? 'Jakarta Selatan';
 
-  String get _workType =>
-      widget.job?['workType'] ?? 'Hybrid';
+  String get _workType => widget.job?['workType'] ?? 'Hybrid';
 
-  String get _duration =>
-      widget.job?['duration'] ?? '6 bulan';
+  String get _duration => widget.job?['duration'] ?? '6 bulan';
 
   bool get _isPaid => widget.job?['paid'] ?? true;
 
-  String get _allowance =>
-      widget.job?['allowance'] ?? 'Rp 2.500.000/bulan';
+  String get _allowance => widget.job?['allowance'] ?? 'Rp 2.500.000/bulan';
 
-  String get _category =>
-      widget.job?['industry'] ?? 'Teknologi & SaaS';
+  String get _category => widget.job?['industry'] ?? 'Teknologi & SaaS';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedStatus();
+  }
+
+  Future<void> _loadSavedStatus() async {
+    final jobId = _jobId;
+
+    if (jobId == null || jobId.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _isLoadingSavedStatus = false;
+        });
+      }
+      return;
+    }
+
+    try {
+      final repository = context.read<SavedJobRepository>();
+      final saved = await repository.isSaved(jobId);
+
+      if (!mounted) return;
+
+      setState(() {
+        _isSaved = saved;
+        _isLoadingSavedStatus = false;
+      });
+    } catch (e) {
+      debugPrint('Gagal memeriksa bookmark: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _isLoadingSavedStatus = false;
+      });
+    }
+  }
+
+  Future<void> _toggleSaved() async {
+    final jobId = _jobId;
+
+    if (jobId == null || jobId.isEmpty) {
+      _showMessage('ID lowongan tidak ditemukan.');
+      return;
+    }
+
+    if (_isSaving || _isLoadingSavedStatus) return;
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      final repository = context.read<SavedJobRepository>();
+
+      await repository.toggleSave(jobId);
+
+      if (!mounted) return;
+
+      setState(() {
+        _isSaved = !_isSaved;
+        _isSaving = false;
+      });
+
+      _showMessage(
+        _isSaved
+            ? 'Lowongan berhasil disimpan.'
+            : 'Lowongan dihapus dari tersimpan.',
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSaving = false;
+      });
+
+      _showMessage('Gagal memperbarui bookmark: $e');
+    }
+  }
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(fontFamily: 'Poppins'),
-        ),
+        content: Text(message, style: const TextStyle(fontFamily: 'Poppins')),
       ),
     );
   }
@@ -65,19 +140,12 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
   Widget _buildHeader() {
     return Container(
       color: white,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 8,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
           IconButton(
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(
-              Icons.arrow_back,
-              color: secondary,
-              size: 20,
-            ),
+            icon: const Icon(Icons.arrow_back, color: secondary, size: 20),
           ),
           const Expanded(
             child: Text(
@@ -93,11 +161,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
           CircleAvatar(
             radius: 16,
             backgroundColor: chipBg,
-            child: const Icon(
-              Icons.person,
-              color: secondary,
-              size: 18,
-            ),
+            child: const Icon(Icons.person, color: secondary, size: 18),
           ),
         ],
       ),
@@ -112,10 +176,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
     IconData? icon,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 9,
-        vertical: 5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(30),
@@ -124,11 +185,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(
-              icon,
-              size: 12,
-              color: textColor,
-            ),
+            Icon(icon, size: 12, color: textColor),
             const SizedBox(width: 4),
           ],
           Text(
@@ -146,9 +203,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
   }
 
   // CARD
-  Widget _buildCard({
-    required Widget child,
-  }) {
+  Widget _buildCard({required Widget child}) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
@@ -222,21 +277,21 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
                 ),
               ),
               IconButton(
-                onPressed: () {
-                  setState(() {
-                    _isSaved = !_isSaved;
-                  });
-                },
-                icon: Icon(
-                  _isSaved
-                      ? Icons.bookmark
-                      : Icons.bookmark_border,
-                  color: _isSaved ? blue : secondary,
-                  size: 20,
-                ),
-                style: IconButton.styleFrom(
-                  backgroundColor: infoBg,
-                ),
+                onPressed: (_isSaving || _isLoadingSavedStatus)
+                    ? null
+                    : _toggleSaved,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        _isSaved ? Icons.bookmark : Icons.bookmark_border,
+                        color: _isSaved ? blue : secondary,
+                        size: 20,
+                      ),
+                style: IconButton.styleFrom(backgroundColor: infoBg),
               ),
               IconButton(
                 onPressed: () {
@@ -247,9 +302,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
                   color: secondary,
                   size: 18,
                 ),
-                style: IconButton.styleFrom(
-                  backgroundColor: infoBg,
-                ),
+                style: IconButton.styleFrom(backgroundColor: infoBg),
               ),
             ],
           ),
@@ -398,7 +451,8 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
 
   // QUALIFICATIONS
   Widget _buildQualifications() {
-    final qualifications = widget.job?['qualifications'] ??
+    final qualifications =
+        widget.job?['qualifications'] ??
         [
           'Mahasiswa aktif D3/S1 jurusan Desain Komunikasi Visual, Sistem Informasi, Teknik Informatika, atau bidang terkait (minimal semester 5).',
           'Menguasai Figma untuk pembuatan wireframe, desain system, dan prototyping interaktif.',
@@ -418,11 +472,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.circle,
-                    size: 5,
-                    color: blue,
-                  ),
+                  const Icon(Icons.circle, size: 5, color: blue),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -446,7 +496,8 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
 
   // BENEFITS
   Widget _buildBenefits() {
-    final benefits = widget.job?['benefits'] ??
+    final benefits =
+        widget.job?['benefits'] ??
         [
           'Uang saku bulanan Rp 2.500.000 serta tunjangan transportasi saat WFO.',
           'Mentoring mingguan 1-on-1 bersama Senior Product Designer.',
@@ -466,11 +517,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.check_circle_outline,
-                    size: 13,
-                    color: blue,
-                  ),
+                  const Icon(Icons.check_circle_outline, size: 13, color: blue),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
@@ -500,14 +547,8 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
         children: [
           Row(
             children: [
-              Expanded(
-                child: _buildSectionTitle('Tentang Perusahaan'),
-              ),
-              _buildChip(
-                text: _category,
-                color: chipBg,
-                textColor: secondary,
-              ),
+              Expanded(child: _buildSectionTitle('Tentang Perusahaan')),
+              _buildChip(text: _category, color: chipBg, textColor: secondary),
             ],
           ),
           const SizedBox(height: 8),
@@ -528,11 +569,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
           const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.location_on_outlined,
-                size: 14,
-                color: secondary,
-              ),
+              Icon(Icons.location_on_outlined, size: 14, color: secondary),
               SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -553,11 +590,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
             },
             child: const Row(
               children: [
-                Icon(
-                  Icons.language,
-                  size: 14,
-                  color: blue,
-                ),
+                Icon(Icons.language, size: 14, color: blue),
                 SizedBox(width: 6),
                 Text(
                   'www.kreasidigital.co.id',
@@ -579,10 +612,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
   // KHS WARNING
   Widget _buildKhsWarning() {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 9,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
         color: infoBg,
         borderRadius: BorderRadius.circular(12),
@@ -590,11 +620,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.info_outline,
-            size: 17,
-            color: blue,
-          ),
+          const Icon(Icons.info_outline, size: 17, color: blue),
           const SizedBox(width: 7),
           const Expanded(
             child: Text(
@@ -637,12 +663,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       decoration: const BoxDecoration(
         color: white,
-        border: Border(
-          top: BorderSide(
-            color: borderColor,
-            width: 0.7,
-          ),
-        ),
+        border: Border(top: BorderSide(color: borderColor, width: 0.7)),
       ),
       child: SafeArea(
         top: false,
@@ -656,9 +677,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
               height: 42,
               child: ElevatedButton(
                 onPressed: () {
-                  _showMessage(
-                    'Verifikasi KHS diperlukan sebelum melamar.',
-                  );
+                  _showMessage('Verifikasi KHS diperlukan sebelum melamar.');
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: blue,
@@ -690,10 +709,7 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
       backgroundColor: background,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(54),
-        child: SafeArea(
-          bottom: false,
-          child: _buildHeader(),
-        ),
+        child: SafeArea(bottom: false, child: _buildHeader()),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),

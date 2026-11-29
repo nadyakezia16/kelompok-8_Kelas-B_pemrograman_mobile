@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../repositories/interfaces/auth_repository.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -19,6 +22,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _jurusanController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   static const Color background = Color(0xFFF0F5FC);
   static const Color white = Color(0xFFFFFFFF);
@@ -40,8 +44,62 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _register() {
-    context.go('/home');
+  Future<void> _register() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final authRepository = context.read<AuthRepository>();
+
+      final result = await authRepository.signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        fullName: _namaLengkapController.text.trim(),
+        role: 'student',
+        university: _kampusController.text.trim(),
+        major: _jurusanController.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      if (result.requiresEmailConfirmation) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Registrasi berhasil. Silakan periksa email untuk mengonfirmasi akun, lalu masuk.',
+            ),
+            duration: Duration(seconds: 5),
+          ),
+        );
+
+        context.go('/login');
+        return;
+      }
+
+      if (result.profile != null) {
+        context.go('/home');
+        return;
+      }
+
+      throw Exception('Registrasi berhasil, tetapi profil belum tersedia.');
+    } catch (error) {
+      if (!mounted) return;
+
+      final message = error.toString().replaceFirst('Exception: ', '');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   Widget _buildField({
@@ -86,34 +144,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 fontWeight: FontWeight.w400,
                 color: secondary,
               ),
-              prefixIcon: Icon(
-                icon,
-                size: 18,
-                color: secondary,
-              ),
-              prefixIconConstraints: const BoxConstraints(
-                minWidth: 38,
-              ),
+              prefixIcon: Icon(icon, size: 18, color: secondary),
+              prefixIconConstraints: const BoxConstraints(minWidth: 38),
               suffixIcon: isPassword
                   ? IconButton(
-                padding: EdgeInsets.zero,
-                onPressed: () {
-                  setState(() {
-                    _obscurePassword = !_obscurePassword;
-                  });
-                },
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  size: 18,
-                  color: secondary,
-                ),
-              )
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        setState(() {
+                          _obscurePassword = !_obscurePassword;
+                        });
+                      },
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 18,
+                        color: secondary,
+                      ),
+                    )
                   : null,
-              suffixIconConstraints: const BoxConstraints(
-                minWidth: 38,
-              ),
+              suffixIconConstraints: const BoxConstraints(minWidth: 38),
               filled: true,
               fillColor: inputBackground,
               contentPadding: const EdgeInsets.symmetric(
@@ -122,34 +172,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: inputBorder,
-                ),
+                borderSide: const BorderSide(color: inputBorder),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: inputBorder,
-                ),
+                borderSide: const BorderSide(color: inputBorder),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: blue,
-                  width: 1.3,
-                ),
+                borderSide: const BorderSide(color: blue, width: 1.3),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: Colors.red,
-                ),
+                borderSide: const BorderSide(color: Colors.red),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: Colors.red,
-                ),
+                borderSide: const BorderSide(color: Colors.red),
               ),
             ),
           ),
@@ -165,17 +204,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: Stack(
         children: [
           Positioned.fill(
-            child: CustomPaint(
-              painter: RegisterDotPatternPainter(),
-            ),
+            child: CustomPaint(painter: RegisterDotPatternPainter()),
           ),
 
           SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Column(
                 children: [
                   // Header
@@ -211,10 +245,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     decoration: BoxDecoration(
                       color: background,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: inputBorder,
-                        width: 1,
-                      ),
+                      border: Border.all(color: inputBorder, width: 1),
                     ),
                     child: Column(
                       children: [
@@ -268,8 +299,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 icon: Icons.person_outline,
                                 controller: _namaLengkapController,
                                 validator: (value) {
-                                  if (value == null ||
-                                      value.trim().isEmpty) {
+                                  if (value == null || value.trim().isEmpty) {
                                     return 'Nama lengkap wajib diisi';
                                   }
                                   return null;
@@ -284,8 +314,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 icon: Icons.badge_outlined,
                                 controller: _namaPanggilanController,
                                 validator: (value) {
-                                  if (value == null ||
-                                      value.trim().isEmpty) {
+                                  if (value == null || value.trim().isEmpty) {
                                     return 'Nama panggilan wajib diisi';
                                   }
                                   return null;
@@ -301,14 +330,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 controller: _emailController,
                                 keyboardType: TextInputType.emailAddress,
                                 validator: (value) {
-                                  if (value == null ||
-                                      value.trim().isEmpty) {
+                                  if (value == null || value.trim().isEmpty) {
                                     return 'Email wajib diisi';
                                   }
 
-                                  if (!RegExp(
-                                    r'^[\w\.-]+@[\w\.-]+\.\w+$',
-                                  ).hasMatch(value.trim())) {
+                                  if (!RegExp(r'^[\w\.-]+@[\w\.-]+\.\w+$')
+                                      .hasMatch(value.trim())) {
                                     return 'Format email tidak valid';
                                   }
 
@@ -345,8 +372,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 icon: Icons.school_outlined,
                                 controller: _kampusController,
                                 validator: (value) {
-                                  if (value == null ||
-                                      value.trim().isEmpty) {
+                                  if (value == null || value.trim().isEmpty) {
                                     return 'Kampus wajib diisi';
                                   }
                                   return null;
@@ -361,8 +387,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 icon: Icons.menu_book_outlined,
                                 controller: _jurusanController,
                                 validator: (value) {
-                                  if (value == null ||
-                                      value.trim().isEmpty) {
+                                  if (value == null || value.trim().isEmpty) {
                                     return 'Jurusan wajib diisi';
                                   }
                                   return null;
@@ -376,7 +401,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 width: double.infinity,
                                 height: 38,
                                 child: ElevatedButton(
-                                  onPressed: _register,
+                                  onPressed: _isLoading ? null : _register,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: blue,
                                     foregroundColor: white,
@@ -385,15 +410,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                   ),
-                                  child: const Text(
-                                    'Daftar',
-                                    style: TextStyle(
-                                      fontFamily: 'Poppins',
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: white,
-                                    ),
-                                  ),
+                                  child: _isLoading
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: white,
+                                          ),
+                                        )
+                                      : const Text(
+                                          'Daftar',
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: white,
+                                          ),
+                                        ),
                                 ),
                               ),
                             ],
@@ -456,11 +490,7 @@ class RegisterDotPatternPainter extends CustomPainter {
 
     for (double x = 0; x < size.width; x += spacing) {
       for (double y = 0; y < size.height; y += spacing) {
-        canvas.drawCircle(
-          Offset(x, y),
-          1.1,
-          paint,
-        );
+        canvas.drawCircle(Offset(x, y), 1.1, paint);
       }
     }
   }

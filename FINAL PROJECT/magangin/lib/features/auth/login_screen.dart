@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../repositories/interfaces/auth_repository.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -14,6 +17,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   static const Color background = Color(0xFFF0F5FC);
   static const Color navy = Color(0xFF142C50);
@@ -29,8 +33,45 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
-    context.go('/home');
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final authRepository = context.read<AuthRepository>();
+
+      final profile = await authRepository.signIn(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      if (profile.role != 'student') {
+        await authRepository.signOut();
+
+        throw Exception('Aplikasi Magangin hanya tersedia untuk mahasiswa.');
+      }
+
+      context.go('/home');
+    } catch (error) {
+      if (!mounted) return;
+
+      final message = error.toString().replaceFirst('Exception: ', '');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -40,11 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: Stack(
         children: [
           // Background titik-titik
-          Positioned.fill(
-            child: CustomPaint(
-              painter: DotPatternPainter(),
-            ),
-          ),
+          Positioned.fill(child: CustomPaint(painter: DotPatternPainter())),
 
           SafeArea(
             child: Center(
@@ -56,10 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(22),
                     gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF9990FF),
-                        Color(0xFF5B50F5),
-                      ],
+                      colors: [Color(0xFF9990FF), Color(0xFF5B50F5)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -149,14 +183,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                     color: navy,
                                   ),
                                   validator: (value) {
-                                    if (value == null ||
-                                        value.trim().isEmpty) {
+                                    if (value == null || value.trim().isEmpty) {
                                       return 'Email wajib diisi';
                                     }
 
-                                    if (!RegExp(
-                                      r'^[\w\.-]+@[\w\.-]+\.\w+$',
-                                    ).hasMatch(value.trim())) {
+                                    if (!RegExp(r'^[\w\.-]+@[\w\.-]+\.\w+$')
+                                        .hasMatch(value.trim())) {
                                       return 'Format email tidak valid';
                                     }
 
@@ -177,28 +209,24 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                     filled: true,
                                     fillColor: inputBackground,
-                                    contentPadding:
-                                    const EdgeInsets.symmetric(
+                                    contentPadding: const EdgeInsets.symmetric(
                                       vertical: 14,
                                       horizontal: 12,
                                     ),
                                     border: OutlineInputBorder(
-                                      borderRadius:
-                                      BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(12),
                                       borderSide: const BorderSide(
                                         color: inputBorder,
                                       ),
                                     ),
                                     enabledBorder: OutlineInputBorder(
-                                      borderRadius:
-                                      BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(12),
                                       borderSide: const BorderSide(
                                         color: inputBorder,
                                       ),
                                     ),
                                     focusedBorder: OutlineInputBorder(
-                                      borderRadius:
-                                      BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(12),
                                       borderSide: const BorderSide(
                                         color: blue,
                                         width: 1.3,
@@ -212,7 +240,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 // Label Password dan Lupa Password
                                 Row(
                                   mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     const Text(
                                       'Password',
@@ -228,12 +256,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                       onTap: () {
                                         ScaffoldMessenger.of(context)
                                             .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Fitur lupa password belum tersedia.',
-                                            ),
-                                          ),
-                                        );
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Fitur lupa password belum tersedia.',
+                                                ),
+                                              ),
+                                            );
                                       },
                                       child: const Text(
                                         'Lupa password?',
@@ -260,8 +288,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     color: navy,
                                   ),
                                   validator: (value) {
-                                    if (value == null ||
-                                        value.isEmpty) {
+                                    if (value == null || value.isEmpty) {
                                       return 'Password wajib diisi';
                                     }
 
@@ -283,8 +310,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     suffixIcon: IconButton(
                                       onPressed: () {
                                         setState(() {
-                                          _obscurePassword =
-                                          !_obscurePassword;
+                                          _obscurePassword = !_obscurePassword;
                                         });
                                       },
                                       icon: Icon(
@@ -297,28 +323,24 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                     filled: true,
                                     fillColor: inputBackground,
-                                    contentPadding:
-                                    const EdgeInsets.symmetric(
+                                    contentPadding: const EdgeInsets.symmetric(
                                       vertical: 14,
                                       horizontal: 12,
                                     ),
                                     border: OutlineInputBorder(
-                                      borderRadius:
-                                      BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(12),
                                       borderSide: const BorderSide(
                                         color: inputBorder,
                                       ),
                                     ),
                                     enabledBorder: OutlineInputBorder(
-                                      borderRadius:
-                                      BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(12),
                                       borderSide: const BorderSide(
                                         color: inputBorder,
                                       ),
                                     ),
                                     focusedBorder: OutlineInputBorder(
-                                      borderRadius:
-                                      BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(12),
                                       borderSide: const BorderSide(
                                         color: blue,
                                         width: 1.3,
@@ -334,37 +356,45 @@ class _LoginScreenState extends State<LoginScreen> {
                                   width: double.infinity,
                                   height: 46,
                                   child: ElevatedButton(
-                                    onPressed: _login,
+                                    onPressed: _isLoading ? null : _login,
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: blue,
                                       foregroundColor: Colors.white,
                                       elevation: 0,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                        BorderRadius.circular(11),
+                                        borderRadius: BorderRadius.circular(11),
                                       ),
                                     ),
-                                    child: const Row(
-                                      mainAxisAlignment:
-                                      MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          'Masuk',
-                                          style: TextStyle(
-                                            fontFamily: 'Poppins',
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.white,
+                                    child: _isLoading
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                'Masuk',
+                                                style: TextStyle(
+                                                  fontFamily: 'Poppins',
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                              SizedBox(width: 8),
+                                              Icon(
+                                                Icons.arrow_forward,
+                                                size: 19,
+                                                color: Colors.white,
+                                              ),
+                                            ],
                                           ),
-                                        ),
-                                        SizedBox(width: 8),
-                                        Icon(
-                                          Icons.arrow_forward,
-                                          size: 19,
-                                          color: Colors.white,
-                                        ),
-                                      ],
-                                    ),
                                   ),
                                 ),
                               ],
@@ -426,11 +456,7 @@ class DotPatternPainter extends CustomPainter {
 
     for (double x = 0; x < size.width; x += spacing) {
       for (double y = 0; y < size.height; y += spacing) {
-        canvas.drawCircle(
-          Offset(x, y),
-          1.1,
-          paint,
-        );
+        canvas.drawCircle(Offset(x, y), 1.1, paint);
       }
     }
   }

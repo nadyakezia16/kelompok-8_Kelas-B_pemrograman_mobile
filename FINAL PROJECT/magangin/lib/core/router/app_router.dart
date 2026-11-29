@@ -26,7 +26,7 @@ final GoRouter appRouter = GoRouter(
 
     // Pengguna belum login.
     if (profile == null) {
-      if (isLoginPage || isRegisterPage || currentPath == '/home') {
+      if (isLoginPage || isRegisterPage) {
         return null;
       }
 

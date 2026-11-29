@@ -14,7 +14,7 @@ class _SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
 
-    Timer(const Duration(seconds: 2), () {
+    Timer(const Duration(seconds: 3), () {
       if (mounted) context.go('/login');
     });
   }
@@ -22,43 +22,50 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF183254),
+      backgroundColor: const Color(0xFF142C50),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 3),
-              ),
-              child: const Center(
-                child: Text(
-                  'M',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
+            Image.asset(
+              'assets/image/logo.png',
+              width: 100,
+              height: 100,
+              fit: BoxFit.contain,
             ),
+
             const SizedBox(height: 20),
+
             RichText(
               text: const TextSpan(
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 34,
+                  fontWeight: FontWeight.w700,
+                ),
                 children: [
-                  TextSpan(text: 'Magang', style: TextStyle(color: Colors.white)),
-                  TextSpan(text: 'in', style: TextStyle(color: Color(0xFF4A90E2))),
+                  TextSpan(
+                    text: 'Magang',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  TextSpan(
+                    text: 'in',
+                    style: TextStyle(color: Color(0xFF3478D4)),
+                  ),
                 ],
               ),
             ),
+
             const SizedBox(height: 5),
+
             const Text(
               'Informasi Magang Mahasiswa',
-              style: TextStyle(color: Colors.white, fontSize: 12),
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),

@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../screens/splash_screen.dart';
+import '../../features/auth/splash_screen.dart';
+import '../../features/auth/login_screen.dart';
+import '../../features/auth/register_screen.dart';
+import '../../features/home/home_screen.dart';
 import '../../repositories/interfaces/auth_repository.dart';
 import 'placeholder_screen.dart';
 
@@ -23,7 +26,7 @@ final GoRouter appRouter = GoRouter(
 
     // Pengguna belum login.
     if (profile == null) {
-      if (isLoginPage || isRegisterPage) {
+      if (isLoginPage || isRegisterPage || currentPath == '/home') {
         return null;
       }
 
@@ -87,20 +90,17 @@ final GoRouter appRouter = GoRouter(
 
     GoRoute(
       path: '/login',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: 'Login'),
+      builder: (context, state) => const LoginScreen(),
     ),
 
     GoRoute(
       path: '/register',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: 'Register'),
+      builder: (context, state) => const RegisterScreen(),
     ),
 
     GoRoute(
       path: '/home',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: 'Beranda Mahasiswa'),
+      builder: (context, state) => const HomeScreen(),
     ),
 
     GoRoute(

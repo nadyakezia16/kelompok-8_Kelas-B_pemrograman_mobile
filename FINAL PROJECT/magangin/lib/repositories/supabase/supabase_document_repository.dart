@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -24,32 +23,26 @@ class SupabaseDocumentRepository implements DocumentRepository {
   }
 
   @override
-  Future<List<DocumentItem>> listMyDocuments({
-    String? type,
-  }) async {
-    var request = _client
-        .from('documents')
-        .select()
-        .eq('profile_id', _userId);
+  Future<List<DocumentItem>> listMyDocuments({String? type}) async {
+    var request = _client.from('documents').select().eq('profile_id', _userId);
 
     if (type != null && type.isNotEmpty) {
       request = request.eq('document_type', type);
     }
 
-    final response = await request.order(
-      'created_at',
-      ascending: false,
-    );
+    final response = await request.order('created_at', ascending: false);
 
     return (response as List)
-        .map((item) => DocumentItem.fromJson({
-              'id': item['id'],
-              'owner_id': item['profile_id'],
-              'type': item['document_type'],
-              'name': item['file_name'],
-              'file_path': item['storage_path'],
-              'created_at': item['created_at'],
-            }))
+        .map(
+          (item) => DocumentItem.fromJson({
+            'id': item['id'],
+            'owner_id': item['profile_id'],
+            'type': item['document_type'],
+            'name': item['file_name'],
+            'file_path': item['storage_path'],
+            'created_at': item['created_at'],
+          }),
+        )
         .toList();
   }
 
@@ -63,8 +56,7 @@ class SupabaseDocumentRepository implements DocumentRepository {
       throw Exception('File tidak ditemukan.');
     }
 
-    if (type.isEmpty ||
-        !['cv', 'khs', 'portfolio', 'other'].contains(type)) {
+    if (type.isEmpty || !['cv', 'khs', 'portfolio', 'other'].contains(type)) {
       throw Exception('Jenis dokumen tidak valid.');
     }
 
@@ -84,14 +76,16 @@ class SupabaseDocumentRepository implements DocumentRepository {
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final filePath = '$userId/${type}_$timestamp.pdf';
 
-    await _client.storage.from(_bucket).upload(
-      filePath,
-      file,
-      fileOptions: const FileOptions(
-        contentType: 'application/pdf',
-        upsert: false,
-      ),
-    );
+    await _client.storage
+        .from(_bucket)
+        .upload(
+          filePath,
+          file,
+          fileOptions: const FileOptions(
+            contentType: 'application/pdf',
+            upsert: false,
+          ),
+        );
 
     try {
       final response = await _client
@@ -144,22 +138,32 @@ class SupabaseDocumentRepository implements DocumentRepository {
 
   @override
   Future<void> deleteDocument(String id) async {
+    final userId = _userId;
+
+    // Ambil lokasi file dan pastikan dokumen milik pengguna.
     final document = await _client
         .from('documents')
         .select('storage_path')
         .eq('id', id)
-        .eq('profile_id', _userId)
+        .eq('profile_id', userId)
         .single();
 
     final filePath = document['storage_path'] as String;
 
-    await _client.storage.from(_bucket).remove([filePath]);
-
-    await _client
+    // Hapus metadata terlebih dahulu.
+    final deletedDocuments = await _client
         .from('documents')
         .delete()
         .eq('id', id)
-        .eq('profile_id', _userId);
+        .eq('profile_id', userId)
+        .select('id');
+
+    if (deletedDocuments.isEmpty) {
+      throw Exception('Dokumen gagal dihapus dari database.');
+    }
+
+    // Hapus file Storage setelah metadata berhasil dihapus.
+    await _client.storage.from(_bucket).remove([filePath]);
   }
 
   @override
@@ -173,8 +177,6 @@ class SupabaseDocumentRepository implements DocumentRepository {
 
     final filePath = document['storage_path'] as String;
 
-    return _client.storage
-        .from(_bucket)
-        .createSignedUrl(filePath, 3600);
+    return _client.storage.from(_bucket).createSignedUrl(filePath, 3600);
   }
 }

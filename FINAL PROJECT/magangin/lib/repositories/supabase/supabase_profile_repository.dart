@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -13,14 +12,9 @@ class SupabaseProfileRepository implements ProfileRepository {
 
   static const int _maxAvatarSize = 2 * 1024 * 1024;
 
-  Future<Profile> _profileFromResponse(
-    Map<String, dynamic> response,
-  ) async {
+  Future<Profile> _profileFromResponse(Map<String, dynamic> response) async {
     final profile = Profile.fromJson(response);
-
-    final avatarUrl = await AvatarUrlHelper.resolve(
-      profile.avatarUrl,
-    );
+    final avatarUrl = await AvatarUrlHelper.resolve(profile.avatarUrl);
 
     return Profile(
       id: profile.id,
@@ -90,18 +84,23 @@ class SupabaseProfileRepository implements ProfileRepository {
 
     final fileSize = await file.length();
 
-    if (fileSize > _maxAvatarSize) {
-      throw Exception('Ukuran foto profil maksimal 2 MB.');
+    if (fileSize == 0 || fileSize > _maxAvatarSize) {
+      throw Exception('Foto harus berukuran lebih dari 0 dan maksimal 2 MB.');
     }
 
     final extension = file.path.split('.').last.toLowerCase();
 
-    const allowedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
+    const contentTypes = {
+      'jpg': 'image/jpeg',
+      'jpeg': 'image/jpeg',
+      'png': 'image/png',
+      'webp': 'image/webp',
+    };
 
-    if (!allowedExtensions.contains(extension)) {
-      throw Exception(
-        'Format foto harus JPG, JPEG, PNG, atau WEBP.',
-      );
+    final contentType = contentTypes[extension];
+
+    if (contentType == null) {
+      throw Exception('Format foto harus JPG, JPEG, PNG, atau WEBP.');
     }
 
     final user = _client.auth.currentUser;
@@ -110,24 +109,78 @@ class SupabaseProfileRepository implements ProfileRepository {
       throw Exception('Pengguna belum login.');
     }
 
+    final profile = await _client
+        .from('profiles')
+        .select('avatar_url')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    if (profile == null) {
+      throw Exception('Profil pengguna tidak ditemukan.');
+    }
+
+    final oldPath = profile['avatar_url'] as String?;
+
     final fileName =
         '${user.id}/avatar_${DateTime.now().millisecondsSinceEpoch}.$extension';
 
     await _client.storage
         .from('avatars')
-        .upload(fileName, file);
+        .upload(
+          fileName,
+          file,
+          fileOptions: FileOptions(contentType: contentType, upsert: false),
+        );
 
-    // Simpan Storage Path, bukan Signed URL.
-    await _client
-        .from('profiles')
-        .update({'avatar_url': fileName})
-        .eq('id', user.id);
+    late final String imageUrl;
 
-    // Signed URL hanya digunakan oleh aplikasi untuk menampilkan foto.
-    final imageUrl = await AvatarUrlHelper.resolve(fileName);
+    try {
+      imageUrl =
+          await AvatarUrlHelper.resolve(fileName) ??
+          (throw Exception('Gagal membuat URL foto profil.'));
 
-    if (imageUrl == null) {
-      throw Exception('Gagal membuat URL foto profil.');
+      await _client
+          .from('profiles')
+          .update({'avatar_url': fileName})
+          .eq('id', user.id)
+          .select('id')
+          .single();
+    } catch (_) {
+      var isReferenced = true;
+
+      try {
+        final currentProfile = await _client
+            .from('profiles')
+            .select('avatar_url')
+            .eq('id', user.id)
+            .maybeSingle();
+
+        isReferenced = currentProfile?['avatar_url'] == fileName;
+      } catch (_) {
+        // Pertahankan file jika status database tidak dapat dipastikan.
+      }
+
+      if (!isReferenced) {
+        try {
+          await _client.storage.from('avatars').remove([fileName]);
+        } catch (_) {
+          // Jangan menutupi error utama.
+        }
+      }
+
+      rethrow;
+    }
+
+    if (oldPath != null &&
+        oldPath.isNotEmpty &&
+        oldPath != fileName &&
+        !oldPath.startsWith('https://') &&
+        !oldPath.startsWith('http://')) {
+      try {
+        await _client.storage.from('avatars').remove([oldPath]);
+      } catch (_) {
+        // Kegagalan membersihkan avatar lama tidak membatalkan avatar baru.
+      }
     }
 
     return imageUrl;

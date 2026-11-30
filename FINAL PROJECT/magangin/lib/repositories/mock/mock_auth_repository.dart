@@ -97,6 +97,24 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> resetPasswordForEmail({
+    required String email,
+  }) async {
+    throw Exception(
+      'Fitur reset password hanya tersedia saat menggunakan Supabase.',
+    );
+  }
+
+  @override
+  Future<void> updatePassword({
+    required String newPassword,
+  }) async {
+    throw Exception(
+      'Fitur reset password hanya tersedia saat menggunakan Supabase.',
+    );
+  }
+
+  @override
   Future<void> signOut() async {
     _currentUser = null;
   }

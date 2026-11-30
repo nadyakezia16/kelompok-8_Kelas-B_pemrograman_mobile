@@ -1,21 +1,30 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../features/auth/splash_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/register_screen.dart';
+import '../../features/auth/reset_password_screen.dart';
 import '../../features/home/home_screen.dart';
+
 import '../../features/home/recommendations_screen.dart';
 import '../../features/discover/notification_screen.dart';
+
+import '../../features/home/saved_jobs_screen.dart';
+
 import '../../repositories/interfaces/auth_repository.dart';
+import '../../features/student_apply/profile_screen.dart';
+import '../../features/student_apply/applications_screen.dart';
+import '../../features/home/search_result_screen.dart';
 import 'placeholder_screen.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/splash',
 
   redirect: (context, state) async {
-    if (state.matchedLocation == '/splash') {
+    if (state.matchedLocation == '/splash' ||
+        state.matchedLocation == '/reset-password') {
       return null;
     }
 
@@ -101,6 +110,11 @@ final GoRouter appRouter = GoRouter(
     ),
 
     GoRoute(
+      path: '/reset-password',
+      builder: (context, state) => const ResetPasswordScreen(),
+    ),
+
+    GoRoute(
       path: '/home',
       builder: (context, state) => const HomeScreen(),
     ),
@@ -120,7 +134,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/search',
       builder: (context, state) =>
-          const PlaceholderScreen(title: 'Pencarian'),
+          state.extra as SearchResultScreen? ?? const SearchResultScreen(),
     ),
 
     GoRoute(
@@ -139,8 +153,7 @@ final GoRouter appRouter = GoRouter(
 
     GoRoute(
       path: '/saved',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: 'Lowongan Tersimpan'),
+      builder: (context, state) => const SavedJobsScreen(),
     ),
 
     GoRoute(
@@ -164,14 +177,12 @@ final GoRouter appRouter = GoRouter(
 
     GoRoute(
       path: '/applications',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: 'Lamaran Saya'),
+      builder: (context, state) => const ApplicationsScreen(),
     ),
 
     GoRoute(
       path: '/profile',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: 'Profil'),
+      builder: (context, state) => const ProfileScreen(),
     ),
 
     GoRoute(

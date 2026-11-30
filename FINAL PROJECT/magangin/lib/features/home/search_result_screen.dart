@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'detail_job_screen.dart';
 import 'saved_jobs_store.dart';
 import 'saved_jobs_screen.dart';
@@ -24,7 +24,7 @@ class SearchResultScreen extends StatefulWidget {
 
 class _SearchResultScreenState
     extends State<SearchResultScreen> {
-  int _selectedIndex = 0;
+  final int _selectedIndex = 0;
 
   final Set<int> _savedJobs = {};
 
@@ -34,10 +34,10 @@ class _SearchResultScreenState
   bool _showEmptyPreview = true;
   bool _onlyPaid = true;
 
-  Set<String> _selectedFields = {'UI/UX Design'};
-  Set<String> _selectedLocations = {'Jakarta'};
-  Set<String> _selectedWorkTypes = {};
-  Set<String> _selectedDurations = {};
+  final Set<String> _selectedFields = {'UI/UX Design'};
+  final Set<String> _selectedLocations = {'Jakarta'};
+  final Set<String> _selectedWorkTypes = {};
+  final Set<String> _selectedDurations = {};
 
   Set<String> _appliedFields = {'UI/UX Design'};
   Set<String> _appliedLocations = {'Jakarta'};
@@ -710,7 +710,7 @@ class _SearchResultScreenState
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withOpacity(0.45),
+      barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
@@ -975,7 +975,7 @@ class _SearchResultScreenState
                                 ),
                                 Switch(
                                   value: _onlyPaid,
-                                  activeColor: white,
+                                  activeThumbColor: white,
                                   activeTrackColor: blue,
                                   inactiveThumbColor: white,
                                   inactiveTrackColor:

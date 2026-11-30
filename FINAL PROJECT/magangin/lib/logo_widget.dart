@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MaganginLogo extends StatelessWidget {
   const MaganginLogo({super.key});

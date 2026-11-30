@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -501,10 +500,15 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.notifications_none, size: 25, color: navy),
           ),
           const SizedBox(width: 12),
-          const CircleAvatar(
-            radius: 23,
-            backgroundColor: Color(0xFFE2E8F4),
-            child: Icon(Icons.person, size: 28, color: secondary),
+          GestureDetector(
+            onTap: () {
+              context.push('/profile');
+            },
+            child: const CircleAvatar(
+              radius: 23,
+              backgroundColor: Color(0xFFE2E8F4),
+              child: Icon(Icons.person, size: 28, color: secondary),
+            ),
           ),
         ],
       ),
@@ -859,7 +863,27 @@ class _HomeScreenState extends State<HomeScreen> {
                       return;
                     }
 
-                    _showMessage('${item.label} belum tersedia.');
+                    if (index == 2) {
+                      await context.push('/applications');
+
+                      if (!mounted) return;
+
+                      setState(() {
+                        _selectedIndex = 0;
+                      });
+                      return;
+                    }
+
+                    if (index == 3) {
+                      await context.push('/profile');
+
+                      if (!mounted) return;
+
+                      setState(() {
+                        _selectedIndex = 0;
+                      });
+                      return;
+                    }
                   },
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

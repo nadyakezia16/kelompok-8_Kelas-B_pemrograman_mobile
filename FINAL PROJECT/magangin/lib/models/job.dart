@@ -1,4 +1,3 @@
-
 import 'company.dart';
 
 class Job {
@@ -15,6 +14,7 @@ class Job {
   final String description;
   final List<String> qualifications;
   final List<String> benefits;
+  final List<String> requiredDocuments;
   final DateTime? deadline;
   final String status;
   final DateTime createdAt;
@@ -33,6 +33,7 @@ class Job {
     required this.description,
     required this.qualifications,
     required this.benefits,
+    this.requiredDocuments = const [],
     this.deadline,
     this.status = 'open',
     required this.createdAt,
@@ -44,9 +45,7 @@ class Job {
       companyId: json['company_id'] as String,
       company: json['company'] == null
           ? null
-          : Company.fromJson(
-        json['company'] as Map<String, dynamic>,
-      ),
+          : Company.fromJson(json['company'] as Map<String, dynamic>),
       title: json['title'] as String,
       category: json['category'] as String,
       location: json['location'] as String,
@@ -55,11 +54,10 @@ class Job {
       isPaid: json['is_paid'] as bool,
       allowance: (json['allowance'] as num?)?.toDouble(),
       description: json['description'] as String,
-      qualifications: List<String>.from(
-        json['qualifications'] as List? ?? [],
-      ),
-      benefits: List<String>.from(
-        json['benefits'] as List? ?? [],
+      qualifications: List<String>.from(json['qualifications'] as List? ?? []),
+      benefits: List<String>.from(json['benefits'] as List? ?? []),
+      requiredDocuments: List<String>.from(
+        json['required_documents'] as List? ?? [],
       ),
       deadline: json['deadline'] == null
           ? null
@@ -84,6 +82,7 @@ class Job {
       'description': description,
       'qualifications': qualifications,
       'benefits': benefits,
+      'required_documents': requiredDocuments,
       'deadline': deadline?.toIso8601String(),
       'status': status,
       'created_at': createdAt.toIso8601String(),

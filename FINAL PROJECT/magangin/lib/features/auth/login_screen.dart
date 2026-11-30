@@ -1,5 +1,8 @@
 
-import 'package:flutter/material.dart';
+
+
+import 'package:material_ui/material_ui.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../repositories/interfaces/auth_repository.dart';
@@ -59,6 +62,57 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       context.go('/home');
+    } catch (error) {
+      if (!mounted) return;
+
+      final message = error.toString().replaceFirst('Exception: ', '');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _sendPasswordReset() async {
+    final email = _emailController.text.trim();
+
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Masukkan email terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      await context.read<AuthRepository>().resetPasswordForEmail(
+            email: email,
+          );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Link reset password telah dikirim. Periksa email kamu.',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
 
@@ -251,16 +305,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                     ),
                                     GestureDetector(
-                                      onTap: () {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Fitur lupa password belum tersedia.',
-                                            ),
-                                          ),
-                                        );
-                                      },
+
+                                      onTap: _isLoading ? null : _sendPasswordReset,
+
                                       child: const Text(
                                         'Lupa password?',
                                         style: TextStyle(

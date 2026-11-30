@@ -1,4 +1,3 @@
-
 class Company {
   final String id;
   final String name;
@@ -21,10 +20,11 @@ class Company {
   factory Company.fromJson(Map<String, dynamic> json) {
     return Company(
       id: json['id'] as String,
-      name: json['name'] as String,
+      name: (json['company_name'] ?? json['name'] ?? 'Perusahaan') as String,
       logoUrl: json['logo_url'] as String?,
       description: json['description'] as String?,
-      location: json['location'] as String?,
+      location:
+          (json['city'] ?? json['address'] ?? json['location']) as String?,
       website: json['website'] as String?,
       industry: json['industry'] as String?,
     );

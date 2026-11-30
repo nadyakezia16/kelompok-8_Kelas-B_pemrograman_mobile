@@ -12,6 +12,13 @@ class SupabaseDocumentRepository implements DocumentRepository {
   static const String _bucket = 'documents';
   static const int _maxFileSize = 5 * 1024 * 1024;
 
+  static const Set<String> _allowedTypes = {
+    'cv',
+    'khs',
+    'internship_letter',
+    'internship_proposal',
+  };
+
   String get _userId {
     final user = _client.auth.currentUser;
 
@@ -27,6 +34,10 @@ class SupabaseDocumentRepository implements DocumentRepository {
     var request = _client.from('documents').select().eq('profile_id', _userId);
 
     if (type != null && type.isNotEmpty) {
+      if (!_allowedTypes.contains(type)) {
+        throw Exception('Jenis dokumen tidak valid.');
+      }
+
       request = request.eq('document_type', type);
     }
 
@@ -56,8 +67,12 @@ class SupabaseDocumentRepository implements DocumentRepository {
       throw Exception('File tidak ditemukan.');
     }
 
-    if (type.isEmpty || !['cv', 'khs', 'portfolio', 'other'].contains(type)) {
+    if (!_allowedTypes.contains(type)) {
       throw Exception('Jenis dokumen tidak valid.');
+    }
+
+    if (name.trim().isEmpty) {
+      throw Exception('Nama dokumen tidak boleh kosong.');
     }
 
     final extension = file.path.split('.').last.toLowerCase();
@@ -93,7 +108,7 @@ class SupabaseDocumentRepository implements DocumentRepository {
           .insert({
             'profile_id': userId,
             'document_type': type,
-            'file_name': name,
+            'file_name': name.trim(),
             'storage_path': filePath,
           })
           .select()
@@ -118,9 +133,13 @@ class SupabaseDocumentRepository implements DocumentRepository {
     required String id,
     required String name,
   }) async {
+    if (name.trim().isEmpty) {
+      throw Exception('Nama dokumen tidak boleh kosong.');
+    }
+
     final response = await _client
         .from('documents')
-        .update({'file_name': name})
+        .update({'file_name': name.trim()})
         .eq('id', id)
         .eq('profile_id', _userId)
         .select()
@@ -140,7 +159,6 @@ class SupabaseDocumentRepository implements DocumentRepository {
   Future<void> deleteDocument(String id) async {
     final userId = _userId;
 
-    // Ambil lokasi file dan pastikan dokumen milik pengguna.
     final document = await _client
         .from('documents')
         .select('storage_path')
@@ -150,7 +168,6 @@ class SupabaseDocumentRepository implements DocumentRepository {
 
     final filePath = document['storage_path'] as String;
 
-    // Hapus metadata terlebih dahulu.
     final deletedDocuments = await _client
         .from('documents')
         .delete()
@@ -162,7 +179,6 @@ class SupabaseDocumentRepository implements DocumentRepository {
       throw Exception('Dokumen gagal dihapus dari database.');
     }
 
-    // Hapus file Storage setelah metadata berhasil dihapus.
     await _client.storage.from(_bucket).remove([filePath]);
   }
 

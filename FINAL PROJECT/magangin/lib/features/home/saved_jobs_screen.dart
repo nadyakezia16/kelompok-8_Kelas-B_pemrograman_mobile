@@ -1,7 +1,6 @@
-
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../models/job.dart';
 import '../../repositories/interfaces/job_repository.dart';
@@ -17,7 +16,7 @@ class SavedJobsScreen extends StatefulWidget {
 }
 
 class _SavedJobsScreenState extends State<SavedJobsScreen> {
-  int _selectedIndex = 1;
+  final int _selectedIndex = 1;
   bool _isLoading = true;
 
   List<Map<String, dynamic>> _savedJobs = [];
@@ -134,10 +133,16 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
             ),
           ),
           const SizedBox(width: 4),
-          const CircleAvatar(
-            radius: 19,
-            backgroundColor: Color(0xFFE2E8F0),
-            child: Icon(Icons.person, size: 22, color: secondary),
+          InkWell(
+            onTap: () {
+              context.push('/profile');
+            },
+            borderRadius: BorderRadius.circular(30),
+            child: const CircleAvatar(
+              radius: 19,
+              backgroundColor: Color(0xFFE2E8F0),
+              child: Icon(Icons.person, size: 22, color: secondary),
+            ),
           ),
         ],
       ),
@@ -414,8 +419,12 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                   onTap: () {
                     if (index == 0) {
                       Navigator.pop(context);
-                    } else if (index != 1) {
-                      _showMessage('${item.label} belum tersedia.');
+                    } else if (index == 1) {
+                      return;
+                    } else if (index == 2) {
+                      context.push('/applications');
+                    } else if (index == 3) {
+                      context.push('/profile');
                     }
                   },
                   child: Column(

@@ -21,6 +21,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   late Future<Profile?> _profileFuture;
+  bool _isLoggingOut = false;
 
   @override
   void initState() {
@@ -30,6 +31,216 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<Profile?> _loadProfile() {
     return context.read<AuthRepository>().currentProfile();
+  }
+
+  // Menjalankan proses logout.
+  Future<void> _logout() async {
+    if (_isLoggingOut) return;
+
+    setState(() {
+      _isLoggingOut = true;
+    });
+
+    try {
+      await context.read<AuthRepository>().signOut();
+
+      if (!mounted) return;
+
+      context.go('/login');
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoggingOut = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal keluar dari akun: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // Dialog konfirmasi logout.
+  Future<void> _showLogoutConfirmation() async {
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      isDismissible: true,
+      enableDrag: true,
+      builder: (dialogContext) {
+        return SafeArea(
+          top: false,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Garis kecil di bagian atas.
+                Container(
+                  width: 48,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0E5FF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // Identitas aplikasi.
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0F2FF),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.school_rounded,
+                        color: Color(0xFF172B4D),
+                        size: 18,
+                      ),
+                      const SizedBox(width: 7),
+                      const Text(
+                        'Magangin Mahasiswa',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF475569),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 22),
+
+                // Ikon logout.
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFEAEA),
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: const Icon(
+                    Icons.logout_rounded,
+                    color: Color(0xFFB91C1C),
+                    size: 40,
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                const Text(
+                  'Keluar dari Akun?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF172033),
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                const Text(
+                  'Apakah kamu yakin ingin keluar dari akun '
+                      'Magangin? Kamu perlu masuk kembali '
+                      'menggunakan email dan kata sandi untuk '
+                      'mengakses lowongan dan status lamaranmu.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.6,
+                    color: Color(0xFF525866),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // Tombol Ya, Keluar.
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop(true);
+                    },
+                    icon: const Icon(
+                      Icons.logout_rounded,
+                      size: 20,
+                    ),
+                    label: const Text(
+                      'Ya, Keluar',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFB91C1C),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // Tombol Batal.
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop(false);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEEF0FF),
+                      foregroundColor: const Color(0xFF172033),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Batal',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      await _logout();
+    }
   }
 
   Widget _buildHeader() {
@@ -242,7 +453,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             title: 'Edit Profil',
             subtitle: 'Ubah informasi profil kamu',
             onTap: () async {
-              final updatedProfile = await Navigator.push<Profile>(
+              final updatedProfile =
+              await Navigator.push<Profile>(
                 context,
                 MaterialPageRoute(
                   builder: (context) => EditProfileScreen(
@@ -282,15 +494,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             title: 'Keluar',
             subtitle: 'Keluar dari akun Magangin',
             isLogout: true,
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Fungsi keluar akan ditambahkan berikutnya.',
-                  ),
-                ),
-              );
-            },
+            onTap: _showLogoutConfirmation,
           ),
         ],
       ),

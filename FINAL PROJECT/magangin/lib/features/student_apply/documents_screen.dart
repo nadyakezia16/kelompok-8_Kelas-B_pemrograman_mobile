@@ -92,7 +92,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
-
+  // Mengunggah dokumen PDF.
   Future<void> _uploadDocument(_DocumentCategory category) async {
     try {
       final files = await FilePicker.pickFiles(
@@ -100,6 +100,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         allowedExtensions: ['pdf'],
       );
 
+      // FilePicker pada versi project ini mengembalikan List<PlatformFile>.
       if (files.isEmpty) return;
 
       final selectedFile = files.first;
@@ -147,7 +148,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
-
   // Membuka dokumen PDF.
   Future<void> _viewDocument(DocumentItem document) async {
     try {
@@ -177,49 +177,23 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
   // Dialog untuk mengganti nama dokumen.
   Future<void> _renameDocument(DocumentItem document) async {
-    final controller = TextEditingController(
-      text: document.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), ''),
-    );
-
     final newName = await showDialog<String>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Ganti Nama Dokumen'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Nama dokumen',
-              hintText: 'Masukkan nama dokumen',
-              border: OutlineInputBorder(),
-            ),
+        return _RenameDocumentDialog(
+          initialName: document.name.replaceAll(
+            RegExp(r'\.pdf$', caseSensitive: false),
+            '',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final name = controller.text.trim();
-
-                if (name.isEmpty) return;
-
-                Navigator.pop(dialogContext, name);
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
         );
       },
     );
 
-    controller.dispose();
+    if (!mounted || newName == null || newName.trim().isEmpty) {
+      return;
+    }
 
-    if (newName == null || newName.trim().isEmpty) return;
-
-    String finalName = newName.trim();
+    var finalName = newName.trim();
 
     if (!finalName.toLowerCase().endsWith('.pdf')) {
       finalName = '$finalName.pdf';
@@ -261,7 +235,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
               child: const Text('Batal'),
             ),
             ElevatedButton(
@@ -269,7 +245,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 backgroundColor: Colors.red,
                 foregroundColor: Colors.white,
               ),
-              onPressed: () => Navigator.pop(dialogContext, true),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
               child: const Text('Hapus'),
             ),
           ],
@@ -277,7 +255,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       },
     );
 
-    if (confirmed != true) return;
+    if (!mounted || confirmed != true) return;
 
     try {
       await context
@@ -722,4 +700,70 @@ class _DocumentCategory {
     required this.description,
     required this.icon,
   });
+}
+
+// Dialog ganti nama dengan pengelolaan controller tersendiri.
+class _RenameDocumentDialog extends StatefulWidget {
+  final String initialName;
+
+  const _RenameDocumentDialog({
+    required this.initialName,
+  });
+
+  @override
+  State<_RenameDocumentDialog> createState() =>
+      _RenameDocumentDialogState();
+}
+
+class _RenameDocumentDialogState
+    extends State<_RenameDocumentDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _controller = TextEditingController(
+      text: widget.initialName,
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ganti Nama Dokumen'),
+      content: TextField(
+        controller: _controller,
+        decoration: const InputDecoration(
+          labelText: 'Nama dokumen',
+          hintText: 'Masukkan nama dokumen',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.of(context).pop();
+          },
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final name = _controller.text.trim();
+
+            if (name.isEmpty) return;
+
+            Navigator.of(context).pop(name);
+          },
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
 }

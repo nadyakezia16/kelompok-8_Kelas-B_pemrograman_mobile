@@ -614,7 +614,14 @@ class _HomeScreenState extends State<HomeScreen> {
             height: 58,
             child: ElevatedButton(
               onPressed: () {
-                _showMessage('Filter lowongan belum tersedia.');
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const SearchResultScreen(
+                      openFilterOnLoad: true,
+                    ),
+                  ),
+                );
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: blue,

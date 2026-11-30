@@ -1,5 +1,9 @@
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../repositories/interfaces/auth_repository.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -19,6 +23,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _jurusanController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _isRegistering = false;
 
   static const Color background = Color(0xFFF0F5FC);
   static const Color white = Color(0xFFFFFFFF);
@@ -40,8 +45,51 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _register() {
-    context.go('/home');
+  // PROSES REGISTER
+  Future<void> _register() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      _isRegistering = true;
+    });
+
+    try {
+      final authRepository = Provider.of<AuthRepository>(
+        context,
+        listen: false,
+      );
+
+      await authRepository.signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        fullName: _namaLengkapController.text.trim(),
+        role: 'student',
+      );
+
+      if (!mounted) return;
+
+      // Register berhasil, user langsung masuk Home.
+      context.go('/home');
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRegistering = false;
+        });
+      }
+    }
   }
 
   Widget _buildField({
@@ -169,7 +217,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
               painter: RegisterDotPatternPainter(),
             ),
           ),
-
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(
@@ -299,7 +346,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 hint: 'nama@universitas.ac.id',
                                 icon: Icons.mail_outline,
                                 controller: _emailController,
-                                keyboardType: TextInputType.emailAddress,
+                                keyboardType:
+                                TextInputType.emailAddress,
                                 validator: (value) {
                                   if (value == null ||
                                       value.trim().isEmpty) {
@@ -325,7 +373,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 controller: _passwordController,
                                 isPassword: true,
                                 validator: (value) {
-                                  if (value == null || value.isEmpty) {
+                                  if (value == null ||
+                                      value.isEmpty) {
                                     return 'Password wajib diisi';
                                   }
 
@@ -376,18 +425,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 width: double.infinity,
                                 height: 38,
                                 child: ElevatedButton(
-                                  onPressed: _register,
+                                  onPressed: _isRegistering
+                                      ? null
+                                      : _register,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: blue,
                                     foregroundColor: white,
                                     elevation: 2,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius:
+                                      BorderRadius.circular(10),
                                     ),
                                   ),
-                                  child: const Text(
-                                    'Daftar',
-                                    style: TextStyle(
+                                  child: Text(
+                                    _isRegistering
+                                        ? 'Mendaftarkan...'
+                                        : 'Daftar',
+                                    style: const TextStyle(
                                       fontFamily: 'Poppins',
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,

@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../models/job.dart';
 import '../../repositories/interfaces/job_repository.dart';
 import '../../repositories/interfaces/saved_job_repository.dart';
+import '../../models/profile.dart';
+import '../../repositories/interfaces/auth_repository.dart';
 import 'detail_job_screen.dart';
 import 'job_view_mapper.dart';
 
@@ -14,6 +16,8 @@ class SavedJobsScreen extends StatefulWidget {
   @override
   State<SavedJobsScreen> createState() => _SavedJobsScreenState();
 }
+
+Profile? _currentProfile;
 
 class _SavedJobsScreenState extends State<SavedJobsScreen> {
   final int _selectedIndex = 1;
@@ -36,6 +40,21 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
   void initState() {
     super.initState();
     _loadSavedJobs();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await context.read<AuthRepository>().currentProfile();
+
+      if (!mounted) return;
+
+      setState(() {
+        _currentProfile = profile;
+      });
+    } catch (e) {
+      // Pertahankan avatar default jika profil gagal dimuat.
+    }
   }
 
   Future<void> _loadSavedJobs() async {
@@ -134,14 +153,24 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
           ),
           const SizedBox(width: 4),
           InkWell(
-            onTap: () {
-              context.push('/profile');
+            onTap: () async {
+              await context.push('/profile');
+              if (mounted) {
+                _loadProfile();
+              }
             },
             borderRadius: BorderRadius.circular(30),
-            child: const CircleAvatar(
+            child: CircleAvatar(
               radius: 19,
-              backgroundColor: Color(0xFFE2E8F0),
-              child: Icon(Icons.person, size: 22, color: secondary),
+              backgroundColor: const Color(0xFFE2E8F0),
+              backgroundImage: _currentProfile?.avatarUrl != null &&
+                      _currentProfile!.avatarUrl!.startsWith('http')
+                  ? NetworkImage(_currentProfile!.avatarUrl!)
+                  : null,
+              child: _currentProfile?.avatarUrl == null ||
+                      !_currentProfile!.avatarUrl!.startsWith('http')
+                  ? const Icon(Icons.person, size: 22, color: secondary)
+                  : null,
             ),
           ),
         ],

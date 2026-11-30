@@ -501,13 +501,23 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(width: 12),
           GestureDetector(
-            onTap: () {
-              context.push('/profile');
+            onTap: () async {
+              await context.push('/profile');
+              if (mounted) {
+                _loadProfile();
+              }
             },
-            child: const CircleAvatar(
+            child: CircleAvatar(
               radius: 23,
-              backgroundColor: Color(0xFFE2E8F4),
-              child: Icon(Icons.person, size: 28, color: secondary),
+              backgroundColor: const Color(0xFFE2E8F4),
+              backgroundImage: _currentProfile?.avatarUrl != null &&
+                      _currentProfile!.avatarUrl!.startsWith('http')
+                  ? NetworkImage(_currentProfile!.avatarUrl!)
+                  : null,
+              child: _currentProfile?.avatarUrl == null ||
+                      !_currentProfile!.avatarUrl!.startsWith('http')
+                  ? const Icon(Icons.person, size: 28, color: secondary)
+                  : null,
             ),
           ),
         ],
@@ -552,10 +562,17 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           Stack(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 31,
-                backgroundColor: Color(0xFFE2E8F4),
-                child: Icon(Icons.person, size: 38, color: secondary),
+                backgroundColor: const Color(0xFFE2E8F4),
+                backgroundImage: _currentProfile?.avatarUrl != null &&
+                        _currentProfile!.avatarUrl!.startsWith('http')
+                    ? NetworkImage(_currentProfile!.avatarUrl!)
+                    : null,
+                child: _currentProfile?.avatarUrl == null ||
+                        !_currentProfile!.avatarUrl!.startsWith('http')
+                    ? const Icon(Icons.person, size: 38, color: secondary)
+                    : null,
               ),
               Positioned(
                 right: 0,

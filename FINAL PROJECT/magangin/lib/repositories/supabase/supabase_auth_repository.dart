@@ -45,6 +45,7 @@ class SupabaseAuthRepository implements AuthRepository {
     final response = await _client.auth.signUp(
       email: email.trim(),
       password: password,
+      emailRedirectTo: 'com.magangin.magangin://login-callback',
       data: {
         'full_name': fullName,
         'role': 'student',

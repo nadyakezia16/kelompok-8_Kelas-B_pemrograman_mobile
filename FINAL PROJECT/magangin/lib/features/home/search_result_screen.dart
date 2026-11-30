@@ -2,14 +2,19 @@ import 'package:flutter/material.dart';
 import 'detail_job_screen.dart';
 import 'saved_jobs_store.dart';
 import 'saved_jobs_screen.dart';
+import 'package:go_router/go_router.dart';
 
 
 class SearchResultScreen extends StatefulWidget {
   final String query;
+  final bool openFilterOnLoad;
+  final bool showAllJobs;
 
   const SearchResultScreen({
     super.key,
     this.query = '',
+    this.openFilterOnLoad = false,
+    this.showAllJobs = false,
   });
 
   @override
@@ -83,6 +88,34 @@ class _SearchResultScreenState
       'paid': false,
     },
   ];
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.showAllJobs) {
+      _selectedFields.clear();
+      _selectedLocations.clear();
+      _selectedWorkTypes.clear();
+      _selectedDurations.clear();
+
+      _appliedFields.clear();
+      _appliedLocations.clear();
+      _appliedWorkTypes.clear();
+      _appliedDurations.clear();
+
+      _onlyPaid = false;
+      _appliedOnlyPaid = false;
+    }
+
+    if (widget.openFilterOnLoad) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _showFilterModal();
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -207,7 +240,7 @@ class _SearchResultScreenState
           // NOTIFICATION
           IconButton(
             onPressed: () {
-              _showMessage('Notifikasi belum tersedia.');
+              context.push('/notifications');
             },
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(
@@ -486,7 +519,7 @@ class _SearchResultScreenState
                 ),
                 IconButton(
                   onPressed: () {
-                    _showMessage('Notifikasi belum tersedia.');
+                    context.push('/notifications');
                   },
                   icon: const Icon(
                     Icons.notifications_none,

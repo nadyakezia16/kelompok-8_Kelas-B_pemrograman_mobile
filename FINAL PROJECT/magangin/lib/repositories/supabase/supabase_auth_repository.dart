@@ -1,30 +1,55 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/supabase/avatar_url_helper.dart';
 import '../../core/supabase/supabase_config.dart';
 import '../../models/profile.dart';
+import '../../models/sign_up_result.dart';
 import '../interfaces/auth_repository.dart';
 
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseClient get _client => SupabaseConfig.client;
 
+  Future<Profile> _profileFromResponse(Map<String, dynamic> response) async {
+    final profile = Profile.fromJson(response);
+    final avatarUrl = await AvatarUrlHelper.resolve(profile.avatarUrl);
+
+    return Profile(
+      id: profile.id,
+      role: profile.role,
+      fullName: profile.fullName,
+      email: profile.email,
+      phone: profile.phone,
+      avatarUrl: avatarUrl,
+      university: profile.university,
+      major: profile.major,
+      semester: profile.semester,
+      bio: profile.bio,
+      verificationStatus: profile.verificationStatus,
+      verificationNote: profile.verificationNote,
+    );
+  }
+
   @override
-  Future<Profile> signUp({
+  Future<SignUpResult> signUp({
     required String email,
     required String password,
     required String fullName,
     required String role,
+    String? university,
+    String? major,
   }) async {
-    if (!['student', 'company', 'admin'].contains(role)) {
-      throw Exception('Role pengguna tidak valid.');
+    if (role != 'student') {
+      throw Exception('Registrasi hanya tersedia untuk mahasiswa.');
     }
 
     final response = await _client.auth.signUp(
-      email: email,
+      email: email.trim(),
       password: password,
       data: {
         'full_name': fullName,
-        'role': role,
+        'role': 'student',
+        'university': university,
+        'major': major,
       },
     );
 
@@ -34,6 +59,11 @@ class SupabaseAuthRepository implements AuthRepository {
       throw Exception('Registrasi gagal. Silakan coba kembali.');
     }
 
+    // Belum ada session: pengguna harus mengonfirmasi email.
+    if (response.session == null) {
+      return const SignUpResult(requiresEmailConfirmation: true);
+    }
+
     final profileResponse = await _client
         .from('profiles')
         .select()
@@ -41,12 +71,13 @@ class SupabaseAuthRepository implements AuthRepository {
         .maybeSingle();
 
     if (profileResponse == null) {
-      throw Exception(
-        'Akun berhasil dibuat, tetapi profil belum tersedia.',
-      );
+      throw Exception('Akun berhasil dibuat, tetapi profil belum tersedia.');
     }
 
-    return Profile.fromJson(profileResponse);
+    return SignUpResult(
+      profile: await _profileFromResponse(profileResponse),
+      requiresEmailConfirmation: false,
+    );
   }
 
   @override
@@ -55,7 +86,7 @@ class SupabaseAuthRepository implements AuthRepository {
     required String password,
   }) async {
     final response = await _client.auth.signInWithPassword(
-      email: email,
+      email: email.trim(),
       password: password,
     );
 
@@ -75,7 +106,7 @@ class SupabaseAuthRepository implements AuthRepository {
       throw Exception('Profil pengguna tidak ditemukan.');
     }
 
-    return Profile.fromJson(profileResponse);
+    return _profileFromResponse(profileResponse);
   }
 
   @override
@@ -101,6 +132,6 @@ class SupabaseAuthRepository implements AuthRepository {
       return null;
     }
 
-    return Profile.fromJson(response);
+    return _profileFromResponse(response);
   }
 }

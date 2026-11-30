@@ -1,5 +1,6 @@
 import '../../models/profile.dart';
 import '../interfaces/auth_repository.dart';
+import '../../models/sign_up_result.dart';
 
 class MockAuthRepository implements AuthRepository {
   Profile? _currentUser;
@@ -36,24 +37,26 @@ class MockAuthRepository implements AuthRepository {
   };
 
   @override
-  Future<Profile> signUp({
+  Future<SignUpResult> signUp({
     required String email,
     required String password,
     required String fullName,
     required String role,
+    String? university,
+    String? major,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
 
     final emailExists = _users.any(
-          (user) => user.email.toLowerCase() == normalizedEmail,
+      (user) => user.email.toLowerCase() == normalizedEmail,
     );
 
     if (emailExists) {
       throw Exception('Email sudah terdaftar.');
     }
 
-    if (!['student', 'company', 'admin'].contains(role)) {
-      throw Exception('Role tidak valid.');
+    if (role != 'student') {
+      throw Exception('Registrasi hanya tersedia untuk mahasiswa.');
     }
 
     final newUser = Profile(
@@ -62,13 +65,15 @@ class MockAuthRepository implements AuthRepository {
       fullName: fullName,
       email: normalizedEmail,
       verificationStatus: 'none',
+      university: university,
+      major: major,
     );
 
     _users.add(newUser);
     _passwords[normalizedEmail] = password;
     _currentUser = newUser;
 
-    return newUser;
+    return SignUpResult(profile: newUser, requiresEmailConfirmation: false);
   }
 
   @override
@@ -79,11 +84,10 @@ class MockAuthRepository implements AuthRepository {
     final normalizedEmail = email.trim().toLowerCase();
 
     final userIndex = _users.indexWhere(
-          (user) => user.email.toLowerCase() == normalizedEmail,
+      (user) => user.email.toLowerCase() == normalizedEmail,
     );
 
-    if (userIndex == -1 ||
-        _passwords[normalizedEmail] != password) {
+    if (userIndex == -1 || _passwords[normalizedEmail] != password) {
       throw Exception('Email atau password salah.');
     }
 

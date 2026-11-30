@@ -1,18 +1,17 @@
-
 import '../../models/profile.dart';
+import '../../models/sign_up_result.dart';
 
 abstract class AuthRepository {
-  Future<Profile> signUp({
+  Future<SignUpResult> signUp({
     required String email,
     required String password,
     required String fullName,
     required String role,
+    String? university,
+    String? major,
   });
 
-  Future<Profile> signIn({
-    required String email,
-    required String password,
-  });
+  Future<Profile> signIn({required String email, required String password});
 
   Future<void> signOut();
 

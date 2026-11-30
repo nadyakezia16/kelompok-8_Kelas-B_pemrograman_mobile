@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/job.dart';
@@ -53,7 +55,9 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
       if (!mounted) return;
 
       setState(() {
-        _savedJobs = jobs.map((job) => JobViewMapper.toDetailMap(job)).toList();
+        _savedJobs = jobs
+            .map((job) => JobViewMapper.toDetailMap(job))
+            .toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -93,6 +97,8 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
     );
   }
 
+  // HEADER
+
   Widget _buildHeader() {
     return Container(
       color: white,
@@ -119,9 +125,13 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
           ),
           IconButton(
             onPressed: () {
-              _showMessage('Notifikasi belum tersedia.');
+              context.push('/notifications');
             },
-            icon: const Icon(Icons.notifications_none, color: navy, size: 23),
+            icon: const Icon(
+              Icons.notifications_none,
+              color: navy,
+              size: 23,
+            ),
           ),
           const SizedBox(width: 4),
           const CircleAvatar(
@@ -133,6 +143,8 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
       ),
     );
   }
+
+  // CHIP
 
   Widget _buildChip({
     required String text,
@@ -167,6 +179,8 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
     );
   }
 
+  // CARD LOWONGAN
+
   Widget _buildJobCard(Map<String, dynamic> job) {
     final companyName = job['company']?.toString() ?? 'Perusahaan';
     final jobId = job['id']?.toString() ?? '';
@@ -175,7 +189,9 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
       onTap: () async {
         await Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => DetailJobScreen(job: job)),
+          MaterialPageRoute(
+            builder: (context) => DetailJobScreen(job: job),
+          ),
         );
 
         if (mounted) {
@@ -246,7 +262,11 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                 ),
                 IconButton(
                   onPressed: jobId.isEmpty ? null : () => _removeJob(jobId),
-                  icon: const Icon(Icons.bookmark, color: blue, size: 22),
+                  icon: const Icon(
+                    Icons.bookmark,
+                    color: blue,
+                    size: 22,
+                  ),
                 ),
               ],
             ),
@@ -256,8 +276,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
               runSpacing: 5,
               children: [
                 _buildChip(
-                  text:
-                      job['location']?.toString() ?? 'Lokasi belum ditentukan',
+                  text: job['location']?.toString() ?? 'Lokasi belum ditentukan',
                   color: locationChip,
                   textColor: secondary,
                   icon: Icons.location_on_outlined,
@@ -281,6 +300,8 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
       ),
     );
   }
+
+  // EMPTY STATE
 
   Widget _buildEmptyState() {
     return Container(
@@ -308,8 +329,8 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
           const SizedBox(height: 8),
           const Text(
             'Temukan posisi magang yang menarik dan '
-            'ketuk ikon bookmark untuk menyimpannya '
-            'agar mudah ditemukan nanti.',
+                'ketuk ikon bookmark untuk menyimpannya '
+                'agar mudah ditemukan nanti.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Poppins',
@@ -347,6 +368,8 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
       ),
     );
   }
+
+  // BOTTOM NAVIGATION
 
   Widget _buildBottomNavigation() {
     final items = [
@@ -409,9 +432,8 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 11,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                          fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
                           color: isSelected ? blue : secondary,
                         ),
                       ),
@@ -425,6 +447,8 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
       ),
     );
   }
+
+  // BUILD
 
   @override
   Widget build(BuildContext context) {
@@ -451,7 +475,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
             const SizedBox(height: 4),
             const Text(
               'Simpan peluang magang favoritmu dan '
-              'lamar kapan saja.',
+                  'lamar kapan saja.',
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 12,
@@ -487,7 +511,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
               _buildEmptyState()
             else
               ..._savedJobs.map(
-                (job) => Padding(
+                    (job) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _buildJobCard(job),
                 ),

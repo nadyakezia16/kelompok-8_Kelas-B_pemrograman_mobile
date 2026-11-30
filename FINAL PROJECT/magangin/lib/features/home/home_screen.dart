@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/job.dart';
@@ -6,7 +8,6 @@ import '../../models/profile.dart';
 import '../../repositories/interfaces/auth_repository.dart';
 import '../../repositories/interfaces/job_repository.dart';
 import '../../repositories/interfaces/saved_job_repository.dart';
-
 import 'detail_job_screen.dart';
 import 'job_view_mapper.dart';
 import 'saved_jobs_screen.dart';
@@ -495,7 +496,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           IconButton(
             onPressed: () {
-              _showMessage('Notifikasi belum tersedia.');
+              context.push('/notifications');
             },
             icon: const Icon(Icons.notifications_none, size: 25, color: navy),
           ),
@@ -627,7 +628,14 @@ class _HomeScreenState extends State<HomeScreen> {
             height: 58,
             child: ElevatedButton(
               onPressed: () {
-                _showMessage('Filter lowongan belum tersedia.');
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const SearchResultScreen(
+                      openFilterOnLoad: true,
+                    ),
+                  ),
+                );
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: blue,
@@ -670,7 +678,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               TextButton(
                 onPressed: () {
-                  _showMessage('Semua rekomendasi belum tersedia.');
+                  context.push('/recommendations');
                 },
                 child: const Text(
                   'Lihat semua',
@@ -692,22 +700,22 @@ class _HomeScreenState extends State<HomeScreen> {
               ? const Center(child: CircularProgressIndicator(color: blue))
               : _recommendedJobs.isEmpty
               ? const Center(
-                  child: Text(
-                    'Belum ada rekomendasi magang.',
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 12,
-                      color: secondary,
-                    ),
-                  ),
-                )
+            child: Text(
+              'Belum ada rekomendasi magang.',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12,
+                color: secondary,
+              ),
+            ),
+          )
               : ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(left: 20, right: 20),
-                  children: _recommendedJobs
-                      .map(_buildRecommendationCard)
-                      .toList(),
-                ),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(left: 20, right: 20),
+            children: _recommendedJobs
+                .map(_buildRecommendationCard)
+                .toList(),
+          ),
         ),
       ],
     );
@@ -744,7 +752,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 12),
-
           if (_isLoadingJobs)
             const Center(
               child: Padding(
@@ -768,7 +775,7 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           else
             ..._latestJobs.map(
-              (job) => Padding(
+                  (job) => Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: _buildJobCard(job),
               ),
@@ -868,9 +875,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 11,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                          fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
                           color: isSelected ? blue : secondary,
                         ),
                       ),

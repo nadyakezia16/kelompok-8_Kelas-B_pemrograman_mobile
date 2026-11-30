@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -44,6 +45,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  // PROSES REGISTER
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -84,14 +86,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
         return;
       }
 
-      throw Exception('Registrasi berhasil, tetapi profil belum tersedia.');
+      throw Exception(
+        'Registrasi berhasil, tetapi profil belum tersedia.',
+      );
     } catch (error) {
       if (!mounted) return;
 
       final message = error.toString().replaceFirst('Exception: ', '');
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
+        ),
       );
     } finally {
       if (mounted) {
@@ -148,20 +155,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
               prefixIconConstraints: const BoxConstraints(minWidth: 38),
               suffixIcon: isPassword
                   ? IconButton(
-                      padding: EdgeInsets.zero,
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        size: 18,
-                        color: secondary,
-                      ),
-                    )
+                padding: EdgeInsets.zero,
+                onPressed: () {
+                  setState(() {
+                    _obscurePassword = !_obscurePassword;
+                  });
+                },
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 18,
+                  color: secondary,
+                ),
+              )
                   : null,
               suffixIconConstraints: const BoxConstraints(minWidth: 38),
               filled: true,
@@ -204,12 +211,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: Stack(
         children: [
           Positioned.fill(
-            child: CustomPaint(painter: RegisterDotPatternPainter()),
+            child: CustomPaint(
+              painter: RegisterDotPatternPainter(),
+            ),
           ),
-
           SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 12,
+              ),
               child: Column(
                 children: [
                   // Header
@@ -232,7 +243,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 14),
 
                   // Card Register
@@ -256,7 +266,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           height: 60,
                           fit: BoxFit.contain,
                         ),
-
                         const SizedBox(height: 10),
 
                         // Judul
@@ -270,7 +279,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             color: navy,
                           ),
                         ),
-
                         const SizedBox(height: 3),
 
                         // Subtitle
@@ -284,7 +292,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             color: secondary,
                           ),
                         ),
-
                         const SizedBox(height: 18),
 
                         // Form
@@ -305,7 +312,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   return null;
                                 },
                               ),
-
                               const SizedBox(height: 12),
 
                               _buildField(
@@ -320,7 +326,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   return null;
                                 },
                               ),
-
                               const SizedBox(height: 12),
 
                               _buildField(
@@ -334,15 +339,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     return 'Email wajib diisi';
                                   }
 
-                                  if (!RegExp(r'^[\w\.-]+@[\w\.-]+\.\w+$')
-                                      .hasMatch(value.trim())) {
+                                  if (!RegExp(
+                                    r'^[\w\.-]+@[\w\.-]+\.\w+$',
+                                  ).hasMatch(value.trim())) {
                                     return 'Format email tidak valid';
                                   }
 
                                   return null;
                                 },
                               ),
-
                               const SizedBox(height: 12),
 
                               _buildField(
@@ -363,7 +368,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   return null;
                                 },
                               ),
-
                               const SizedBox(height: 12),
 
                               _buildField(
@@ -378,7 +382,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   return null;
                                 },
                               ),
-
                               const SizedBox(height: 12),
 
                               _buildField(
@@ -393,7 +396,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   return null;
                                 },
                               ),
-
                               const SizedBox(height: 18),
 
                               // Tombol Daftar
@@ -412,28 +414,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   ),
                                   child: _isLoading
                                       ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: white,
-                                          ),
-                                        )
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: white,
+                                    ),
+                                  )
                                       : const Text(
-                                          'Daftar',
-                                          style: TextStyle(
-                                            fontFamily: 'Poppins',
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: white,
-                                          ),
-                                        ),
+                                    'Daftar',
+                                    style: TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: white,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-
                         const SizedBox(height: 18),
 
                         // Footer
@@ -463,7 +464,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 42),
                       ],
                     ),

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'detail_job_screen.dart';
 import 'saved_jobs_store.dart';
+import 'package:go_router/go_router.dart';
 
 class SavedJobsScreen extends StatefulWidget {
   const SavedJobsScreen({super.key});
@@ -84,7 +85,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
           ),
           IconButton(
             onPressed: () {
-              _showMessage('Notifikasi belum tersedia.');
+              context.push('/notifications');
             },
             icon: const Icon(
               Icons.notifications_none,

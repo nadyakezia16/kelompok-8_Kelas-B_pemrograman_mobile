@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -16,6 +17,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   static const Color background = Color(0xFFF0F5FC);
   static const Color navy = Color(0xFF142C50);
@@ -32,33 +34,48 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isLoading = true;
+    });
 
     try {
-      final authRepository = Provider.of<AuthRepository>(
-        context,
-        listen: false,
-      );
+      final authRepository = context.read<AuthRepository>();
 
-      await authRepository.signIn(
+      final profile = await authRepository.signIn(
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
 
       if (!mounted) return;
 
+      if (profile.role != 'student') {
+        await authRepository.signOut();
+
+        throw Exception(
+          'Aplikasi Magangin hanya tersedia untuk mahasiswa.',
+        );
+      }
+
       context.go('/home');
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
+
+      final message = error.toString().replaceFirst('Exception: ', '');
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          content: Text(message),
           backgroundColor: Colors.red,
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -68,13 +85,11 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: background,
       body: Stack(
         children: [
-          // Background titik-titik
           Positioned.fill(
             child: CustomPaint(
               painter: DotPatternPainter(),
             ),
           ),
-
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -105,17 +120,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Logo
                         Image.asset(
                           'assets/image/logo.png',
                           width: 85,
                           height: 85,
                           fit: BoxFit.contain,
                         ),
-
                         const SizedBox(height: 12),
-
-                        // Judul
                         const Text(
                           'Masuk ke Magangin',
                           textAlign: TextAlign.center,
@@ -126,10 +137,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: navy,
                           ),
                         ),
-
                         const SizedBox(height: 4),
-
-                        // Subjudul
                         const Text(
                           'Temukan magang impianmu',
                           textAlign: TextAlign.center,
@@ -140,10 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: textSecondary,
                           ),
                         ),
-
                         const SizedBox(height: 26),
-
-                        // Card Form
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
@@ -155,7 +160,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Label Email
                                 const Text(
                                   'Email',
                                   style: TextStyle(
@@ -165,10 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     color: navy,
                                   ),
                                 ),
-
                                 const SizedBox(height: 7),
-
-                                // Input Email
                                 TextFormField(
                                   controller: _emailController,
                                   keyboardType: TextInputType.emailAddress,
@@ -235,10 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                   ),
                                 ),
-
                                 const SizedBox(height: 18),
-
-                                // Label Password dan Lupa Password
                                 Row(
                                   mainAxisAlignment:
                                   MainAxisAlignment.spaceBetween,
@@ -252,7 +250,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                         color: navy,
                                       ),
                                     ),
-
                                     GestureDetector(
                                       onTap: () {
                                         ScaffoldMessenger.of(context)
@@ -276,10 +273,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                   ],
                                 ),
-
                                 const SizedBox(height: 7),
-
-                                // Input Password
                                 TextFormField(
                                   controller: _passwordController,
                                   obscureText: _obscurePassword,
@@ -289,8 +283,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     color: navy,
                                   ),
                                   validator: (value) {
-                                    if (value == null ||
-                                        value.isEmpty) {
+                                    if (value == null || value.isEmpty) {
                                       return 'Password wajib diisi';
                                     }
 
@@ -355,15 +348,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                   ),
                                 ),
-
                                 const SizedBox(height: 22),
-
-                                // Tombol Masuk
                                 SizedBox(
                                   width: double.infinity,
                                   height: 46,
                                   child: ElevatedButton(
-                                    onPressed: _login,
+                                    onPressed:
+                                    _isLoading ? null : _login,
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: blue,
                                       foregroundColor: Colors.white,
@@ -373,7 +364,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                         BorderRadius.circular(11),
                                       ),
                                     ),
-                                    child: const Row(
+                                    child: _isLoading
+                                        ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child:
+                                      CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                        : const Row(
                                       mainAxisAlignment:
                                       MainAxisAlignment.center,
                                       children: [
@@ -382,7 +383,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                           style: TextStyle(
                                             fontFamily: 'Poppins',
                                             fontSize: 14,
-                                            fontWeight: FontWeight.w600,
+                                            fontWeight:
+                                            FontWeight.w600,
                                             color: Colors.white,
                                           ),
                                         ),
@@ -400,10 +402,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
-
                         const SizedBox(height: 30),
-
-                        // Footer Daftar
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -455,11 +454,7 @@ class DotPatternPainter extends CustomPainter {
 
     for (double x = 0; x < size.width; x += spacing) {
       for (double y = 0; y < size.height; y += spacing) {
-        canvas.drawCircle(
-          Offset(x, y),
-          1.1,
-          paint,
-        );
+        canvas.drawCircle(Offset(x, y), 1.1, paint);
       }
     }
   }

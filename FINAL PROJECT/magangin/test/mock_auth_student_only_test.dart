@@ -1,4 +1,3 @@
-
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:magangin/repositories/mock/mock_auth_repository.dart';
@@ -12,16 +11,18 @@ void main() {
     });
 
     test('Registrasi mahasiswa berhasil', () async {
-      final profile = await authRepository.signUp(
+      final result = await authRepository.signUp(
         email: 'mahasiswa.baru@example.com',
         password: 'password123',
         fullName: 'Mahasiswa Baru',
         role: 'student',
       );
 
-      expect(profile.role, 'student');
-      expect(profile.fullName, 'Mahasiswa Baru');
-      expect(profile.email, 'mahasiswa.baru@example.com');
+      expect(result.profile, isNotNull);
+      expect(result.profile!.role, 'student');
+      expect(result.profile!.fullName, 'Mahasiswa Baru');
+      expect(result.profile!.email, 'mahasiswa.baru@example.com');
+      expect(result.requiresEmailConfirmation, false);
     });
 
     test('Registrasi role company ditolak', () async {

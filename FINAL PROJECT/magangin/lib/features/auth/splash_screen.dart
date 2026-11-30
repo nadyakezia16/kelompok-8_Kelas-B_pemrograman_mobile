@@ -1,6 +1,9 @@
-import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../repositories/interfaces/auth_repository.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -13,10 +16,29 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
+    _checkSession();
+  }
 
-    Timer(const Duration(seconds: 3), () {
-      if (mounted) context.go('/login');
-    });
+  Future<void> _checkSession() async {
+    await Future.delayed(const Duration(seconds: 3));
+
+    if (!mounted) return;
+
+    try {
+      final authRepository = context.read<AuthRepository>();
+      final profile = await authRepository.currentProfile();
+
+      if (!mounted) return;
+
+      if (profile == null || profile.role != 'student') {
+        context.go('/login');
+      } else {
+        context.go('/home');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      context.go('/login');
+    }
   }
 
   @override
@@ -33,9 +55,7 @@ class _SplashScreenState extends State<SplashScreen> {
               height: 100,
               fit: BoxFit.contain,
             ),
-
             const SizedBox(height: 20),
-
             RichText(
               text: const TextSpan(
                 style: TextStyle(
@@ -55,9 +75,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 ],
               ),
             ),
-
             const SizedBox(height: 5),
-
             const Text(
               'Informasi Magang Mahasiswa',
               style: TextStyle(

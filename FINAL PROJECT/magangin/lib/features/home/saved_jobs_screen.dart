@@ -1,8 +1,13 @@
 
 import 'package:flutter/material.dart';
-import 'detail_job_screen.dart';
-import 'saved_jobs_store.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/job.dart';
+import '../../repositories/interfaces/job_repository.dart';
+import '../../repositories/interfaces/saved_job_repository.dart';
+import 'detail_job_screen.dart';
+import 'job_view_mapper.dart';
 
 class SavedJobsScreen extends StatefulWidget {
   const SavedJobsScreen({super.key});
@@ -13,6 +18,9 @@ class SavedJobsScreen extends StatefulWidget {
 
 class _SavedJobsScreenState extends State<SavedJobsScreen> {
   int _selectedIndex = 1;
+  bool _isLoading = true;
+
+  List<Map<String, dynamic>> _savedJobs = [];
 
   static const Color background = Color(0xFFF0F5FC);
   static const Color white = Color(0xFFFFFFFF);
@@ -25,44 +33,76 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
   static const Color workChip = Color(0xFFEBF2FE);
   static const Color paidChip = Color(0xFFFFEDD5);
 
-  List<Map<String, dynamic>> _savedJobs =
-      SavedJobsStore.savedJobs;
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedJobs();
+  }
 
-  void _removeJob(int id) {
-    SavedJobsStore.remove(id);
+  Future<void> _loadSavedJobs() async {
+    try {
+      final savedRepository = context.read<SavedJobRepository>();
+      final jobRepository = context.read<JobRepository>();
 
-    setState(() {
-      _savedJobs = SavedJobsStore.savedJobs;
-    });
+      final savedIds = await savedRepository.getSavedJobs();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Lowongan dihapus dari tersimpan.',
-          style: TextStyle(fontFamily: 'Poppins'),
-        ),
-      ),
-    );
+      final results = await Future.wait(
+        savedIds.map((id) => jobRepository.getJob(id)),
+      );
+
+      final jobs = results.whereType<Job>().toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        _savedJobs = jobs
+            .map((job) => JobViewMapper.toDetailMap(job))
+            .toList();
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      _showMessage('Gagal memuat lowongan tersimpan: $e');
+    }
+  }
+
+  Future<void> _removeJob(String id) async {
+    try {
+      await context.read<SavedJobRepository>().toggleSave(id);
+
+      if (!mounted) return;
+
+      await _loadSavedJobs();
+
+      if (!mounted) return;
+
+      _showMessage('Lowongan dihapus dari tersimpan.');
+    } catch (e) {
+      if (!mounted) return;
+
+      _showMessage('Gagal menghapus lowongan: $e');
+    }
   }
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(fontFamily: 'Poppins'),
-        ),
+        content: Text(message, style: const TextStyle(fontFamily: 'Poppins')),
       ),
     );
   }
 
+  // HEADER
+
   Widget _buildHeader() {
     return Container(
       color: white,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 8,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Row(
         children: [
           Image.asset(
@@ -97,16 +137,14 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
           const CircleAvatar(
             radius: 19,
             backgroundColor: Color(0xFFE2E8F0),
-            child: Icon(
-              Icons.person,
-              size: 22,
-              color: secondary,
-            ),
+            child: Icon(Icons.person, size: 22, color: secondary),
           ),
         ],
       ),
     );
   }
+
+  // CHIP
 
   Widget _buildChip({
     required String text,
@@ -115,10 +153,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
     IconData? icon,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 9,
-        vertical: 6,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(30),
@@ -144,15 +179,24 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
     );
   }
 
+  // CARD LOWONGAN
+
   Widget _buildJobCard(Map<String, dynamic> job) {
+    final companyName = job['company']?.toString() ?? 'Perusahaan';
+    final jobId = job['id']?.toString() ?? '';
+
     return InkWell(
-      onTap: () {
-        Navigator.push(
+      onTap: () async {
+        await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => DetailJobScreen(job: job),
           ),
         );
+
+        if (mounted) {
+          await _loadSavedJobs();
+        }
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(
@@ -176,7 +220,9 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                   ),
                   child: Center(
                     child: Text(
-                      job['company'].toString().substring(0, 1),
+                      companyName.isNotEmpty
+                          ? companyName.substring(0, 1).toUpperCase()
+                          : 'P',
                       style: const TextStyle(
                         fontFamily: 'Poppins',
                         fontSize: 14,
@@ -192,7 +238,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        job['position'],
+                        job['position']?.toString() ?? 'Lowongan Magang',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -203,7 +249,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                         ),
                       ),
                       Text(
-                        job['company'],
+                        companyName,
                         style: const TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 13,
@@ -215,7 +261,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => _removeJob(job['id']),
+                  onPressed: jobId.isEmpty ? null : () => _removeJob(jobId),
                   icon: const Icon(
                     Icons.bookmark,
                     color: blue,
@@ -230,13 +276,13 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
               runSpacing: 5,
               children: [
                 _buildChip(
-                  text: job['location'],
+                  text: job['location']?.toString() ?? 'Lokasi belum ditentukan',
                   color: locationChip,
                   textColor: secondary,
                   icon: Icons.location_on_outlined,
                 ),
                 _buildChip(
-                  text: job['workType'],
+                  text: job['workType']?.toString() ?? 'Belum ditentukan',
                   color: workChip,
                   textColor: const Color(0xFF354F9B),
                 ),
@@ -255,13 +301,12 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
     );
   }
 
+  // EMPTY STATE
+
   Widget _buildEmptyState() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 28,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       decoration: BoxDecoration(
         color: white,
         borderRadius: BorderRadius.circular(16),
@@ -269,11 +314,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
       ),
       child: Column(
         children: [
-          const Icon(
-            Icons.bookmark_border,
-            size: 65,
-            color: blue,
-          ),
+          const Icon(Icons.bookmark_border, size: 65, color: blue),
           const SizedBox(height: 18),
           const Text(
             'Belum ada lowongan tersimpan',
@@ -328,6 +369,8 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
     );
   }
 
+  // BOTTOM NAVIGATION
+
   Widget _buildBottomNavigation() {
     final items = [
       const _NavItem(
@@ -355,12 +398,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
     return Container(
       decoration: const BoxDecoration(
         color: white,
-        border: Border(
-          top: BorderSide(
-            color: borderColor,
-            width: 0.5,
-          ),
-        ),
+        border: Border(top: BorderSide(color: borderColor, width: 0.5)),
       ),
       child: SafeArea(
         top: false,
@@ -377,18 +415,14 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                     if (index == 0) {
                       Navigator.pop(context);
                     } else if (index != 1) {
-                      _showMessage(
-                        '${item.label} belum tersedia.',
-                      );
+                      _showMessage('${item.label} belum tersedia.');
                     }
                   },
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        isSelected
-                            ? item.activeIcon
-                            : item.icon,
+                        isSelected ? item.activeIcon : item.icon,
                         size: 23,
                         color: isSelected ? blue : secondary,
                       ),
@@ -398,9 +432,8 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 11,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                          fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
                           color: isSelected ? blue : secondary,
                         ),
                       ),
@@ -415,16 +448,15 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
     );
   }
 
+  // BUILD
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: background,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(62),
-        child: SafeArea(
-          bottom: false,
-          child: _buildHeader(),
-        ),
+        child: SafeArea(bottom: false, child: _buildHeader()),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -452,10 +484,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
             ),
             const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 6,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: const Color(0xFFDCE7F9),
                 borderRadius: BorderRadius.circular(30),
@@ -471,7 +500,14 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            if (_savedJobs.isEmpty)
+            if (_isLoading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(30),
+                  child: CircularProgressIndicator(color: blue),
+                ),
+              )
+            else if (_savedJobs.isEmpty)
               _buildEmptyState()
             else
               ..._savedJobs.map(

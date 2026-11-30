@@ -1,13 +1,17 @@
 
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../repositories/interfaces/auth_repository.dart';
-import '../../models/profile.dart';
-import 'search_result_screen.dart';
-import 'detail_job_screen.dart';
-import 'saved_jobs_store.dart';
-import 'saved_jobs_screen.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/job.dart';
+import '../../models/profile.dart';
+import '../../repositories/interfaces/auth_repository.dart';
+import '../../repositories/interfaces/job_repository.dart';
+import '../../repositories/interfaces/saved_job_repository.dart';
+import 'detail_job_screen.dart';
+import 'job_view_mapper.dart';
+import 'saved_jobs_screen.dart';
+import 'search_result_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,10 +26,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Profile? _currentProfile;
   bool _isLoadingProfile = true;
 
-  final Set<int> _savedJobs = {};
+  List<Job> _recommendedJobs = [];
+  List<Job> _latestJobs = [];
 
-  final TextEditingController _searchController =
-  TextEditingController();
+  Set<String> _savedJobs = {};
+
+  bool _isLoadingJobs = true;
+  bool _isLoadingSavedJobs = true;
+
+  final TextEditingController _searchController = TextEditingController();
 
   static const Color background = Color(0xFFF0F5FC);
   static const Color white = Color(0xFFFFFFFF);
@@ -41,15 +50,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadProfile();
+    _loadHomeJobs();
+    _loadSavedJobs();
   }
 
   Future<void> _loadProfile() async {
     try {
-      final authRepository = Provider.of<AuthRepository>(
-        context,
-        listen: false,
-      );
-
+      final authRepository = context.read<AuthRepository>();
       final profile = await authRepository.currentProfile();
 
       if (!mounted) return;
@@ -67,40 +74,101 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _loadHomeJobs() async {
+    try {
+      final jobRepository = context.read<JobRepository>();
+
+      final results = await Future.wait<List<Job>>([
+        jobRepository.getRecommendedJobs(),
+        jobRepository.getLatestJobs(),
+      ]);
+
+      if (!mounted) return;
+
+      setState(() {
+        _recommendedJobs = results[0];
+        _latestJobs = results[1];
+        _isLoadingJobs = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoadingJobs = false;
+      });
+
+      _showMessage('Gagal memuat lowongan: $e');
+    }
+  }
+
+  Future<void> _loadSavedJobs() async {
+    try {
+      final repository = context.read<SavedJobRepository>();
+      final savedJobs = await repository.getSavedJobs();
+
+      if (!mounted) return;
+
+      setState(() {
+        _savedJobs = savedJobs.toSet();
+        _isLoadingSavedJobs = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoadingSavedJobs = false;
+      });
+
+      _showMessage('Gagal memuat bookmark: $e');
+    }
+  }
+
+  Future<void> _toggleBookmark(Map<String, dynamic> job) async {
+    if (_isLoadingSavedJobs) return;
+
+    final String jobId = job['id'].toString();
+
+    try {
+      final repository = context.read<SavedJobRepository>();
+
+      await repository.toggleSave(jobId);
+
+      if (!mounted) return;
+
+      final isSaved = await repository.isSaved(jobId);
+
+      if (!mounted) return;
+
+      setState(() {
+        if (isSaved) {
+          _savedJobs.add(jobId);
+        } else {
+          _savedJobs.remove(jobId);
+        }
+      });
+
+      _showMessage(
+        isSaved
+            ? 'Lowongan berhasil disimpan.'
+            : 'Lowongan dihapus dari tersimpan.',
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      _showMessage('Gagal memperbarui bookmark: $e');
+    }
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
-  // BOOKMARK
-  void _toggleBookmark(Map<String, dynamic> job) {
-    final int jobId = job['id'];
-
-    SavedJobsStore.toggle(job);
-
-    setState(() {
-      if (SavedJobsStore.isSaved(jobId)) {
-        _savedJobs.add(jobId);
-      } else {
-        _savedJobs.remove(jobId);
-      }
-    });
-
-    _showMessage(
-      SavedJobsStore.isSaved(jobId)
-          ? 'Lowongan berhasil disimpan.'
-          : 'Lowongan dihapus dari tersimpan.',
-    );
-  }
-
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(fontFamily: 'Poppins'),
-        ),
+        content: Text(message, style: const TextStyle(fontFamily: 'Poppins')),
       ),
     );
   }
@@ -136,10 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
     IconData? icon,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(30),
@@ -148,11 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(
-              icon,
-              size: 16,
-              color: textColor,
-            ),
+            Icon(icon, size: 16, color: textColor),
             const SizedBox(width: 5),
           ],
           Text(
@@ -169,49 +230,41 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  String _getPostedLabel(DateTime createdAt) {
+    final difference = DateTime.now().difference(createdAt);
+
+    if (difference.isNegative) {
+      return 'Baru saja';
+    }
+
+    if (difference.inDays >= 1) {
+      return '${difference.inDays} hari lalu';
+    }
+
+    if (difference.inHours >= 1) {
+      return '${difference.inHours} jam lalu';
+    }
+
+    if (difference.inMinutes >= 1) {
+      return '${difference.inMinutes} menit lalu';
+    }
+
+    return 'Baru saja';
+  }
+
   // CARD REKOMENDASI MAGANG
-  Widget _buildRecommendationCard() {
-    final Map<String, dynamic> job = {
-      'id': 0,
-      'position': 'UI/UX Designer Intern',
-      'company': 'PT Kreasi Digital Nusantara',
-      'location': 'Jakarta Selatan',
-      'workType': 'Hybrid',
-      'paid': true,
-      'duration': '6 bulan',
-      'allowance': 'Rp 2.500.000/bulan',
-      'industry': 'Teknologi',
-      'deadline': '15 Desember 2026',
-      'description':
-      'Membantu tim desain dalam merancang tampilan '
-          'dan pengalaman pengguna aplikasi serta website. '
-          'Peserta magang akan terlibat dalam proses riset '
-          'pengguna, pembuatan wireframe, prototype, dan '
-          'pengembangan desain antarmuka.',
-      'qualifications': [
-        'Mahasiswa aktif jurusan desain atau informatika.',
-        'Memahami dasar UI/UX Design.',
-        'Mampu menggunakan Figma.',
-        'Memiliki kreativitas dan kemauan belajar.',
-      ],
-      'benefits': [
-        'Uang saku Rp 2.500.000 per bulan.',
-        'Mentoring dari UI/UX Designer.',
-        'Pengalaman mengerjakan proyek nyata.',
-        'Sertifikat magang.',
-      ],
-      'companyDescription':
-      'PT Kreasi Digital Nusantara merupakan perusahaan '
-          'yang bergerak di bidang pengembangan produk '
-          'digital dan layanan teknologi.',
-    };
+
+  Widget _buildRecommendationCard(Job job) {
+    final details = JobViewMapper.toDetailMap(job);
+    final company = job.company?.name ?? 'Perusahaan';
+    final isSaved = _savedJobs.contains(job.id);
 
     return InkWell(
       onTap: () {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => DetailJobScreen(job: job),
+            builder: (context) => DetailJobScreen(job: details),
           ),
         );
       },
@@ -228,17 +281,17 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
-                _buildCompanyLogo('PT'),
+                _buildCompanyLogo(company),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'UI/UX Designer Intern',
+                      Text(
+                        job.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -246,11 +299,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      const Text(
-                        'PT Kreasi Digital Nusantara',
+                      Text(
+                        company,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 13,
                           color: secondary,
@@ -260,14 +313,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => _toggleBookmark(job),
+                  onPressed: _isLoadingSavedJobs
+                      ? null
+                      : () => _toggleBookmark(details),
                   icon: Icon(
-                    SavedJobsStore.isSaved(job['id'])
-                        ? Icons.bookmark
-                        : Icons.bookmark_border,
-                    color: SavedJobsStore.isSaved(job['id'])
-                        ? blue
-                        : navy,
+                    isSaved ? Icons.bookmark : Icons.bookmark_border,
+                    color: isSaved ? blue : navy,
                     size: 24,
                   ),
                 ),
@@ -279,21 +330,22 @@ class _HomeScreenState extends State<HomeScreen> {
               runSpacing: 8,
               children: [
                 _buildChip(
-                  text: 'Jakarta Selatan',
+                  text: job.location,
                   color: locationChip,
                   textColor: secondary,
                   icon: Icons.location_on_outlined,
                 ),
                 _buildChip(
-                  text: 'Hybrid',
+                  text: job.workType,
                   color: workChip,
                   textColor: const Color(0xFF354F9B),
                 ),
-                _buildChip(
-                  text: 'Berbayar',
-                  color: paidChip,
-                  textColor: const Color(0xFF9A4D20),
-                ),
+                if (job.isPaid)
+                  _buildChip(
+                    text: 'Berbayar',
+                    color: paidChip,
+                    textColor: const Color(0xFF9A4D20),
+                  ),
               ],
             ),
           ],
@@ -303,30 +355,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // CARD LOWONGAN TERBARU
-  Widget _buildJobCard({
-    required int id,
-    required String position,
-    required String company,
-    required String location,
-    required String workType,
-    required String posted,
-    required Map<String, dynamic> details,
-  }) {
-    final Map<String, dynamic> job = {
-      'id': id,
-      'position': position,
-      'company': company,
-      'location': location,
-      'workType': workType,
-      ...details,
-    };
+
+  Widget _buildJobCard(Job job) {
+    final details = JobViewMapper.toDetailMap(job);
+    final company = job.company?.name ?? 'Perusahaan';
+    final isSaved = _savedJobs.contains(job.id);
+    final posted = _getPostedLabel(job.createdAt);
 
     return InkWell(
       onTap: () {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => DetailJobScreen(job: job),
+            builder: (context) => DetailJobScreen(job: details),
           ),
         );
       },
@@ -350,7 +391,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        position,
+                        job.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -373,19 +414,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => _toggleBookmark(job),
+                  onPressed: _isLoadingSavedJobs
+                      ? null
+                      : () => _toggleBookmark(details),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
                     minWidth: 32,
                     minHeight: 32,
                   ),
                   icon: Icon(
-                    SavedJobsStore.isSaved(id)
-                        ? Icons.bookmark
-                        : Icons.bookmark_border,
-                    color: SavedJobsStore.isSaved(id)
-                        ? blue
-                        : navy,
+                    isSaved ? Icons.bookmark : Icons.bookmark_border,
+                    color: isSaved ? blue : navy,
                     size: 24,
                   ),
                 ),
@@ -400,12 +439,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     runSpacing: 6,
                     children: [
                       _buildChip(
-                        text: location,
+                        text: job.location,
                         color: locationChip,
                         textColor: secondary,
                       ),
                       _buildChip(
-                        text: workType,
+                        text: job.workType,
                         color: workChip,
                         textColor: const Color(0xFF354F9B),
                       ),
@@ -430,13 +469,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // HEADER
+
   Widget _buildHeader() {
     return Container(
       color: white,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 12,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
         children: [
           Image.asset(
@@ -461,21 +498,13 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               context.push('/notifications');
             },
-            icon: const Icon(
-              Icons.notifications_none,
-              size: 25,
-              color: navy,
-            ),
+            icon: const Icon(Icons.notifications_none, size: 25, color: navy),
           ),
           const SizedBox(width: 12),
           const CircleAvatar(
             radius: 23,
             backgroundColor: Color(0xFFE2E8F4),
-            child: Icon(
-              Icons.person,
-              size: 28,
-              color: secondary,
-            ),
+            child: Icon(Icons.person, size: 28, color: secondary),
           ),
         ],
       ),
@@ -483,6 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // GREETING
+
   Widget _buildGreeting() {
     final String userName =
         _currentProfile?.fullName.split(' ').first ?? 'Pengguna';
@@ -505,9 +535,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _isLoadingProfile
-                      ? 'Hello...'
-                      : 'Hello $userName 👋',
+                  _isLoadingProfile ? 'Hello...' : 'Hello $userName 👋',
                   style: const TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 22,
@@ -523,11 +551,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const CircleAvatar(
                 radius: 31,
                 backgroundColor: Color(0xFFE2E8F4),
-                child: Icon(
-                  Icons.person,
-                  size: 38,
-                  color: secondary,
-                ),
+                child: Icon(Icons.person, size: 38, color: secondary),
               ),
               Positioned(
                 right: 0,
@@ -538,10 +562,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   decoration: BoxDecoration(
                     color: blue,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: white,
-                      width: 2,
-                    ),
+                    border: Border.all(color: white, width: 2),
                   ),
                 ),
               ),
@@ -553,6 +574,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // SEARCH
+
   Widget _buildSearch() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -579,15 +601,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontSize: 13,
                     color: secondary,
                   ),
-                  prefixIcon: Icon(
-                    Icons.search,
-                    size: 24,
-                    color: secondary,
-                  ),
+                  prefixIcon: Icon(Icons.search, size: 24, color: secondary),
                   border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    vertical: 18,
-                  ),
+                  contentPadding: EdgeInsets.symmetric(vertical: 18),
                 ),
                 onSubmitted: (value) async {
                   if (value.trim().isEmpty) return;
@@ -595,9 +611,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   await Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => SearchResultScreen(
-                        query: value,
-                      ),
+                      builder: (context) => SearchResultScreen(query: value),
                     ),
                   );
 
@@ -632,11 +646,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(18),
                 ),
               ),
-              child: const Icon(
-                Icons.tune,
-                size: 25,
-                color: white,
-              ),
+              child: const Icon(Icons.tune, size: 25, color: white),
             ),
           ),
         ],
@@ -645,6 +655,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // SECTION REKOMENDASI
+
   Widget _buildRecommendationSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -685,15 +696,25 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 12),
         SizedBox(
           height: 190,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(
-              left: 20,
-              right: 20,
+          child: _isLoadingJobs
+              ? const Center(child: CircularProgressIndicator(color: blue))
+              : _recommendedJobs.isEmpty
+              ? const Center(
+            child: Text(
+              'Belum ada rekomendasi magang.',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12,
+                color: secondary,
+              ),
             ),
-            children: [
-              _buildRecommendationCard(),
-            ],
+          )
+              : ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(left: 20, right: 20),
+            children: _recommendedJobs
+                .map(_buildRecommendationCard)
+                .toList(),
           ),
         ),
       ],
@@ -701,6 +722,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // SECTION LOWONGAN TERBARU
+
   Widget _buildLatestJobs() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -730,87 +752,41 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 12),
-
-          _buildJobCard(
-            id: 1,
-            position: 'Frontend Developer Intern',
-            company: 'GoTech Indonesia',
-            location: 'Jakarta Pusat',
-            workType: 'WFO',
-            posted: '2 hari lalu',
-            details: {
-              'paid': true,
-              'duration': '3 bulan',
-              'allowance': 'Rp 2.000.000/bulan',
-              'industry': 'Teknologi',
-              'deadline': '15 Desember 2026',
-              'description':
-              'Membantu tim developer mengembangkan '
-                  'antarmuka website menggunakan teknologi '
-                  'frontend modern.',
-              'qualifications': [
-                'Mahasiswa aktif jurusan Informatika atau sejenis.',
-                'Memahami HTML, CSS, dan JavaScript.',
-                'Memahami dasar Git.',
-                'Mampu bekerja dalam tim.',
-              ],
-              'benefits': [
-                'Uang saku Rp 2.000.000/bulan.',
-                'Mentoring developer.',
-                'Pengalaman proyek nyata.',
-                'Sertifikat magang.',
-              ],
-              'companyDescription':
-              'GoTech Indonesia merupakan perusahaan '
-                  'teknologi yang berfokus pada pengembangan '
-                  'produk digital.',
-            },
-          ),
-
-          const SizedBox(height: 16),
-
-          _buildJobCard(
-            id: 2,
-            position: 'Social Media Intern',
-            company: 'RuangBelajar',
-            location: 'Yogyakarta',
-            workType: 'Hybrid',
-            posted: '3 hari lalu',
-            details: {
-              'paid': true,
-              'duration': '4 bulan',
-              'allowance': 'Rp 1.500.000/bulan',
-              'industry': 'Edukasi',
-              'deadline': '20 Desember 2026',
-              'description':
-              'Membantu tim marketing mengelola media '
-                  'sosial, membuat konten kreatif, menyusun '
-                  'kalender konten, dan menganalisis performa '
-                  'kampanye digital.',
-              'qualifications': [
-                'Mahasiswa aktif semua jurusan.',
-                'Tertarik pada media sosial dan content creation.',
-                'Mampu menggunakan Canva.',
-                'Memahami dasar copywriting.',
-              ],
-              'benefits': [
-                'Uang saku Rp 1.500.000/bulan.',
-                'Pengalaman mengelola media sosial.',
-                'Mentoring tim digital marketing.',
-                'Jam kerja fleksibel.',
-              ],
-              'companyDescription':
-              'RuangBelajar merupakan perusahaan di bidang '
-                  'pendidikan digital yang menyediakan layanan '
-                  'pembelajaran bagi pelajar.',
-            },
-          ),
+          if (_isLoadingJobs)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: CircularProgressIndicator(color: blue),
+              ),
+            )
+          else if (_latestJobs.isEmpty)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Text(
+                  'Belum ada lowongan terbaru.',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    color: secondary,
+                  ),
+                ),
+              ),
+            )
+          else
+            ..._latestJobs.map(
+                  (job) => Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: _buildJobCard(job),
+              ),
+            ),
         ],
       ),
     );
   }
 
   // BOTTOM NAVIGATION
+
   Widget _buildBottomNavigation() {
     final items = [
       const _NavItem(
@@ -838,12 +814,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       decoration: const BoxDecoration(
         color: white,
-        border: Border(
-          top: BorderSide(
-            color: Color(0xFFE2E8F4),
-            width: 0.5,
-          ),
-        ),
+        border: Border(top: BorderSide(color: Color(0xFFE2E8F4), width: 0.5)),
       ),
       child: SafeArea(
         top: false,
@@ -872,10 +843,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       await Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) =>
-                          const SavedJobsScreen(),
+                          builder: (context) => const SavedJobsScreen(),
                         ),
                       );
+
+                      if (!mounted) return;
+
+                      await _loadSavedJobs();
 
                       if (!mounted) return;
 
@@ -885,17 +859,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       return;
                     }
 
-                    _showMessage(
-                      '${item.label} belum tersedia.',
-                    );
+                    _showMessage('${item.label} belum tersedia.');
                   },
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        isSelected
-                            ? item.activeIcon
-                            : item.icon,
+                        isSelected ? item.activeIcon : item.icon,
                         size: 24,
                         color: isSelected ? blue : secondary,
                       ),
@@ -905,9 +875,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 11,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                          fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
                           color: isSelected ? blue : secondary,
                         ),
                       ),
@@ -923,16 +892,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // BUILD
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: background,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(66),
-        child: SafeArea(
-          bottom: false,
-          child: _buildHeader(),
-        ),
+        child: SafeArea(bottom: false, child: _buildHeader()),
       ),
       body: SingleChildScrollView(
         child: Column(

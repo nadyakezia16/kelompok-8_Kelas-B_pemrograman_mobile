@@ -1,4 +1,3 @@
-
 import 'job.dart';
 import 'profile.dart';
 
@@ -34,6 +33,8 @@ class Application {
   });
 
   factory Application.fromJson(Map<String, dynamic> json) {
+    final appliedAt = json['applied_at'] ?? json['created_at'];
+
     return Application(
       id: json['id'] as String,
       jobId: json['job_id'] as String,
@@ -46,13 +47,12 @@ class Application {
           : Profile.fromJson(json['student'] as Map<String, dynamic>),
       cvDocumentId: json['cv_document_id'] as String?,
       khsDocumentId: json['khs_document_id'] as String?,
-      coverLetterDocumentId:
-      json['cover_letter_document_id'] as String?,
-      message: json['message'] as String?,
-      status: json['status'] as String? ?? 'sent',
+      coverLetterDocumentId: json['cover_letter_document_id'] as String?,
+      message: json['message'] as String? ?? json['cover_letter'] as String?,
+      status: _databaseStatusToUi(json['status'] as String? ?? 'submitted'),
       companyNote: json['company_note'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: DateTime.parse(json['updated_at'] as String),
+      createdAt: DateTime.parse(appliedAt as String),
+      updatedAt: DateTime.parse((json['updated_at'] ?? appliedAt) as String),
     );
   }
 
@@ -67,10 +67,37 @@ class Application {
       'khs_document_id': khsDocumentId,
       'cover_letter_document_id': coverLetterDocumentId,
       'message': message,
-      'status': status,
+      'status': _uiStatusToDatabase(status),
       'company_note': companyNote,
-      'created_at': createdAt.toIso8601String(),
+      'applied_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
+  }
+}
+
+String _databaseStatusToUi(String status) {
+  switch (status) {
+    case 'submitted':
+      return 'sent';
+    case 'reviewing':
+      return 'processing';
+    case 'withdrawn':
+      return 'cancelled';
+    default:
+      return status;
+  }
+}
+
+String _uiStatusToDatabase(String status) {
+  switch (status) {
+    case 'sent':
+      return 'submitted';
+    case 'viewed':
+    case 'processing':
+      return 'reviewing';
+    case 'cancelled':
+      return 'withdrawn';
+    default:
+      return status;
   }
 }

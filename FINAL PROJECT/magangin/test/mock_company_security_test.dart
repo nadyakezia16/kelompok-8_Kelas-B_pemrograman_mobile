@@ -1,9 +1,9 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/models/company.dart';
-import '../lib/repositories/mock/mock_auth_repository.dart';
-import '../lib/repositories/mock/mock_company_repository.dart';
+import 'package:magangin/models/company.dart';
+import 'package:magangin/repositories/mock/mock_auth_repository.dart';
+import 'package:magangin/repositories/mock/mock_company_repository.dart';
 
 void main() {
   late MockAuthRepository authRepository;

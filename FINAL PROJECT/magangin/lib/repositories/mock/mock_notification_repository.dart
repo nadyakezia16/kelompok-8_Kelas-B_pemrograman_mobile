@@ -1,9 +1,7 @@
-
 import '../../models/app_notification.dart';
 import '../interfaces/notification_repository.dart';
 
-class MockNotificationRepository
-    implements NotificationRepository {
+class MockNotificationRepository implements NotificationRepository {
   final List<AppNotification> _notifications = [
     AppNotification(
       id: 'notification-001',
@@ -37,7 +35,7 @@ class MockNotificationRepository
   Future<List<AppNotification>> getMyNotifications() async {
     return List.unmodifiable(
       _notifications.where(
-            (notification) => notification.userId == 'student-001',
+        (notification) => notification.userId == 'student-001',
       ),
     );
   }
@@ -45,7 +43,7 @@ class MockNotificationRepository
   @override
   Future<void> markAsRead(String id) async {
     final index = _notifications.indexWhere(
-          (notification) => notification.id == id,
+      (notification) => notification.id == id,
     );
 
     if (index == -1) {
@@ -70,9 +68,8 @@ class MockNotificationRepository
     return _notifications
         .where(
           (notification) =>
-      notification.userId == 'student-001' &&
-          !notification.isRead,
-    )
+              notification.userId == 'student-001' && !notification.isRead,
+        )
         .length;
   }
 }

@@ -110,6 +110,25 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> resetPasswordForEmail({
+    required String email,
+  }) async {
+    await _client.auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: 'com.magangin.magangin://login-callback',
+    );
+  }
+
+  @override
+  Future<void> updatePassword({
+    required String newPassword,
+  }) async {
+    await _client.auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
+  }
+
+  @override
   Future<void> signOut() async {
     await _client.auth.signOut();
   }

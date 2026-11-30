@@ -1,11 +1,12 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/student_bottom_navigation.dart';
 import '../../models/application.dart';
 import '../../repositories/interfaces/application_repository.dart';
+import '../home/search_result_screen.dart';
 import 'application_detail_screen.dart';
 
 class ApplicationsScreen extends StatefulWidget {
@@ -385,8 +386,9 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
-                    _showMessage(
-                      'Silakan buka menu Eksplorasi untuk mencari lowongan magang.',
+                    context.push(
+                      '/search',
+                      extra: const SearchResultScreen(),
                     );
                   },
                   icon: const Icon(Icons.search, size: 18),

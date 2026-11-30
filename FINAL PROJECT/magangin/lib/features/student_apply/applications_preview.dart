@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
@@ -33,8 +32,7 @@ class ApplicationsPreviewApp extends StatelessWidget {
   }
 }
 
-class _PreviewApplicationRepository
-    implements ApplicationRepository {
+class _PreviewApplicationRepository implements ApplicationRepository {
   final List<Application> _applications = [
     Application(
       id: 'preview-1',
@@ -160,24 +158,22 @@ class _PreviewApplicationRepository
     required String jobId,
     required String cvDocumentId,
     String? coverLetterDocumentId,
+    String? internshipLetterDocumentId,
+    String? internshipProposalDocumentId,
     String? message,
   }) async {
-    throw UnsupportedError(
-      'Fitur apply tidak tersedia dalam preview.',
-    );
+    throw UnsupportedError('Fitur apply tidak tersedia dalam preview.');
   }
 
   @override
-  Future<List<StatusHistory>> getHistory(
-      String applicationId,
-      ) async {
+  Future<List<StatusHistory>> getHistory(String applicationId) async {
     return [];
   }
 
   @override
   Future<void> cancelApplication(String id) async {
     final index = _applications.indexWhere(
-          (application) => application.id == id,
+      (application) => application.id == id,
     );
 
     if (index == -1) {
@@ -195,6 +191,8 @@ class _PreviewApplicationRepository
       cvDocumentId: old.cvDocumentId,
       khsDocumentId: old.khsDocumentId,
       coverLetterDocumentId: old.coverLetterDocumentId,
+      internshipLetterDocumentId: old.internshipLetterDocumentId,
+      internshipProposalDocumentId: old.internshipProposalDocumentId,
       message: old.message,
       status: 'cancelled',
       companyNote: old.companyNote,

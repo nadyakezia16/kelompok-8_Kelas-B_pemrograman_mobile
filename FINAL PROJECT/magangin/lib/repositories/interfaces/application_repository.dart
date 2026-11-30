@@ -1,4 +1,4 @@
-import '../../models/application.dart';
+﻿import '../../models/application.dart';
 import '../../models/status_history.dart';
 
 abstract class ApplicationRepository {
@@ -6,6 +6,8 @@ abstract class ApplicationRepository {
     required String jobId,
     required String cvDocumentId,
     String? coverLetterDocumentId,
+    String? internshipLetterDocumentId,
+    String? internshipProposalDocumentId,
     String? message,
   });
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/student_bottom_navigation.dart';
 import '../../models/application.dart';
 import '../../repositories/interfaces/application_repository.dart';
 import 'application_detail_screen.dart';
@@ -11,8 +12,7 @@ class ApplicationsScreen extends StatefulWidget {
   const ApplicationsScreen({super.key});
 
   @override
-  State<ApplicationsScreen> createState() =>
-      _ApplicationsScreenState();
+  State<ApplicationsScreen> createState() => _ApplicationsScreenState();
 }
 
 class _ApplicationsScreenState extends State<ApplicationsScreen> {
@@ -38,12 +38,12 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
   }
 
   Future<List<Application>> _loadApplications() {
-    return context
-        .read<ApplicationRepository>()
-        .getMyApplications();
+    return context.read<ApplicationRepository>().getMyApplications();
   }
 
   Future<void> _refreshApplications() async {
+    if (!mounted) return;
+
     setState(() {
       _applicationsFuture = _loadApplications();
     });
@@ -111,10 +111,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
     return '${localDate.day} ${months[localDate.month - 1]} ${localDate.year}';
   }
 
-  int _countStatus(
-      List<Application> applications,
-      String status,
-      ) {
+  int _countStatus(List<Application> applications, String status) {
     if (status == 'all') {
       return applications.length;
     }
@@ -140,8 +137,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
 
     return applications
         .where(
-          (application) =>
-      application.status == _selectedStatus,
+          (application) => application.status == _selectedStatus,
     )
         .toList();
   }
@@ -287,11 +283,13 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 15),
         scrollDirection: Axis.horizontal,
         itemCount: _filters.length,
-        separatorBuilder: (context, index) =>
-        const SizedBox(width: 7),
+        separatorBuilder: (context, index) {
+          return const SizedBox(width: 7);
+        },
         itemBuilder: (context, index) {
           final filter = _filters[index];
           final selected = _selectedStatus == filter.value;
+
           final count = _countStatus(
             applications,
             filter.value,
@@ -567,7 +565,10 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
             ],
           ),
           const SizedBox(height: 13),
-          const Divider(height: 1, color: AppColors.border),
+          const Divider(
+            height: 1,
+            color: AppColors.border,
+          ),
           const SizedBox(height: 11),
           Row(
             children: [
@@ -656,13 +657,15 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
       if (!mounted) return;
 
       await _refreshApplications();
+
+      if (!mounted) return;
+
       _showMessage('Lamaran berhasil ditarik.');
     } catch (e) {
       _showMessage('Gagal menarik lamaran: $e');
     }
   }
 
-  // Navigasi ke halaman detail lamaran.
   void _showApplicationDetail(Application application) {
     final job = application.job;
 
@@ -785,6 +788,9 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
             ),
           ],
         ),
+      ),
+      bottomNavigationBar: const StudentBottomNavigation(
+        currentIndex: 2,
       ),
     );
   }

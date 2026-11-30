@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/student_bottom_navigation.dart';
 import '../../models/profile.dart';
 import '../../repositories/interfaces/auth_repository.dart';
 import 'documents_screen.dart';
@@ -78,13 +79,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (avatarUrl != null && avatarUrl.isNotEmpty) {
       if (avatarUrl.startsWith('http://') ||
           avatarUrl.startsWith('https://')) {
-        // Foto dari Supabase atau URL online.
         imageProvider = NetworkImage(avatarUrl);
       } else if (avatarUrl.startsWith('mock/')) {
-        // Path simulasi mock bukan path file yang bisa ditampilkan.
         imageProvider = null;
       } else {
-        // Foto yang tersimpan di perangkat.
         imageProvider = FileImage(File(avatarUrl));
       }
     }
@@ -320,9 +318,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   if (snapshot.hasError) {
                     return Center(
-                      child: Text(
-                        'Gagal mengambil profil: ${snapshot.error}',
-                        textAlign: TextAlign.center,
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Text(
+                          'Gagal mengambil profil: ${snapshot.error}',
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     );
                   }
@@ -343,6 +344,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ),
+      ),
+      bottomNavigationBar: const StudentBottomNavigation(
+        currentIndex: 3,
       ),
     );
   }

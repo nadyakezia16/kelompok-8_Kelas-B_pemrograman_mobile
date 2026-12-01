@@ -270,8 +270,8 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        width: 350,
-        padding: const EdgeInsets.all(16),
+        width: 280,
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: white,
           borderRadius: BorderRadius.circular(20),
@@ -498,7 +498,25 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               context.push('/notifications');
             },
-            icon: const Icon(Icons.notifications_none, size: 25, color: navy),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_none, size: 25, color: navy),
+                Positioned(
+                  right: -1,
+                  top: -1,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: blue,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: white, width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(width: 12),
           const CircleAvatar(
@@ -546,27 +564,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          Stack(
-            children: [
-              const CircleAvatar(
-                radius: 31,
-                backgroundColor: Color(0xFFE2E8F4),
-                child: Icon(Icons.person, size: 38, color: secondary),
-              ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 15,
-                  height: 15,
-                  decoration: BoxDecoration(
-                    color: blue,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: white, width: 2),
-                  ),
-                ),
-              ),
-            ],
+          const CircleAvatar(
+            radius: 31,
+            backgroundColor: Color(0xFFE2E8F4),
+            child: Icon(Icons.person, size: 38, color: secondary),
           ),
         ],
       ),
@@ -709,12 +710,16 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           )
-              : ListView(
+              : ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.only(left: 20, right: 20),
-            children: _recommendedJobs
-                .map(_buildRecommendationCard)
-                .toList(),
+            itemCount: _recommendedJobs.length,
+            itemBuilder: (context, index) {
+              return _buildRecommendationCard(_recommendedJobs[index]);
+            },
+            separatorBuilder: (context, index) {
+              return const SizedBox(width: 12);
+            },
           ),
         ),
       ],

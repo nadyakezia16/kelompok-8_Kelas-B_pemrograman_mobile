@@ -52,6 +52,9 @@ class SupabaseDocumentRepository implements DocumentRepository {
             'name': item['file_name'],
             'file_path': item['storage_path'],
             'created_at': item['created_at'],
+            'verification_status': item['verification_status'],
+            'verified_at': item['verified_at'],
+            'rejection_reason': item['rejection_reason'],
           }),
         )
         .toList();
@@ -121,6 +124,9 @@ class SupabaseDocumentRepository implements DocumentRepository {
         'name': response['file_name'],
         'file_path': response['storage_path'],
         'created_at': response['created_at'],
+        'verification_status': response['verification_status'],
+        'verified_at': response['verified_at'],
+        'rejection_reason': response['rejection_reason'],
       });
     } catch (_) {
       await _client.storage.from(_bucket).remove([filePath]);
@@ -152,6 +158,9 @@ class SupabaseDocumentRepository implements DocumentRepository {
       'name': response['file_name'],
       'file_path': response['storage_path'],
       'created_at': response['created_at'],
+      'verification_status': response['verification_status'],
+      'verified_at': response['verified_at'],
+      'rejection_reason': response['rejection_reason'],
     });
   }
 

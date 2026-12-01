@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "28438660871",
+    "project_id": "magangin-43241",
+    "storage_bucket": "magangin-43241.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:28438660871:android:68fcf7b8121a15544c27a2",
+        "android_client_info": {
+          "package_name": "com.magangin.magangin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBdtRPJg-5bqiGqN0q1RBsoWKz2dxq_9W4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

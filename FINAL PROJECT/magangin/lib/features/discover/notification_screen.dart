@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/app_notification.dart';
+import '../../repositories/interfaces/notification_repository.dart';
 
 class _C {
   static const background = Color(0xFFF0F5FC);
@@ -28,6 +32,118 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   int _filterAktif = 0;
 
+  late final NotificationRepository _notificationRepository;
+
+  List<AppNotification> _notifications = [];
+
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _notificationRepository =
+        context.read<NotificationRepository>();
+
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
+
+    try {
+      final result =
+          await _notificationRepository.getMyNotifications();
+
+      if (!mounted) return;
+
+      setState(() {
+        _notifications = result;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = 'Gagal memuat notifikasi. Silakan coba lagi.';
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _markAsRead(AppNotification notification) async {
+    if (notification.isRead) return;
+
+    try {
+      await _notificationRepository.markAsRead(notification.id);
+
+      if (!mounted) return;
+
+      setState(() {
+        final index = _notifications.indexWhere(
+          (item) => item.id == notification.id,
+        );
+
+        if (index != -1) {
+          final old = _notifications[index];
+
+          _notifications[index] = AppNotification(
+            id: old.id,
+            userId: old.userId,
+            title: old.title,
+            body: old.body,
+            isRead: true,
+            applicationId: old.applicationId,
+            createdAt: old.createdAt,
+          );
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal memperbarui status notifikasi.'),
+        ),
+      );
+    }
+  }
+
+  String _kategoriNotifikasi(AppNotification notification) {
+    if (notification.applicationId != null) {
+      return 'Lamaran';
+    }
+
+    final text =
+        '${notification.title} ${notification.body}'.toLowerCase();
+
+    if (text.contains('aktivitas') ||
+        text.contains('akun') ||
+        text.contains('profil')) {
+      return 'Aktivitas';
+    }
+
+    return 'Informasi';
+  }
+
+  List<AppNotification> get _filteredNotifications {
+    if (_filterAktif == 0) {
+      return _notifications;
+    }
+
+    final kategori = _filterLabel[_filterAktif];
+
+    return _notifications.where((notification) {
+      return _kategoriNotifikasi(notification) == kategori;
+    }).toList();
+  }
+
   void _kembali() {
     if (context.canPop()) {
       context.pop();
@@ -40,8 +156,37 @@ class _NotificationScreenState extends State<NotificationScreen> {
     context.go('/search');
   }
 
+  String _waktuNotifikasi(DateTime dateTime) {
+    final waktu = dateTime.toLocal();
+    final sekarang = DateTime.now();
+    final selisih = sekarang.difference(waktu);
+
+    if (selisih.inSeconds < 60) {
+      return 'Baru saja';
+    }
+
+    if (selisih.inMinutes < 60) {
+      return '${selisih.inMinutes} menit lalu';
+    }
+
+    if (selisih.inHours < 24) {
+      return '${selisih.inHours} jam lalu';
+    }
+
+    if (selisih.inDays < 7) {
+      return '${selisih.inDays} hari lalu';
+    }
+
+    final tanggal = waktu.day.toString().padLeft(2, '0');
+    final bulan = waktu.month.toString().padLeft(2, '0');
+
+    return '$tanggal/$bulan/${waktu.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final notifications = _filteredNotifications;
+
     return Scaffold(
       backgroundColor: _C.background,
       body: SafeArea(
@@ -50,7 +195,17 @@ class _NotificationScreenState extends State<NotificationScreen> {
             _buildHeader(),
             _buildFilter(),
             Expanded(
-              child: _buildKosong(),
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: _C.blue,
+                      ),
+                    )
+                  : _errorMessage != null
+                      ? _buildError()
+                      : notifications.isEmpty
+                          ? _buildKosong()
+                          : _buildNotificationList(notifications),
             ),
           ],
         ),
@@ -58,7 +213,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
-  // Header halaman
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
@@ -89,12 +243,19 @@ class _NotificationScreenState extends State<NotificationScreen> {
               ),
             ),
           ),
+          IconButton(
+            onPressed: _loadNotifications,
+            tooltip: 'Muat ulang',
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: _C.navy,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  // Filter kategori notifikasi
   Widget _buildFilter() {
     return SizedBox(
       height: 56,
@@ -106,7 +267,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
         ),
         itemCount: _filterLabel.length,
         separatorBuilder: (_, __) =>
-        const SizedBox(width: 8),
+            const SizedBox(width: 8),
         itemBuilder: (context, i) {
           final aktif = i == _filterAktif;
 
@@ -134,9 +295,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   fontFamily: 'Poppins',
                   fontSize: 13,
                   fontWeight:
-                  aktif ? FontWeight.w600 : FontWeight.w500,
+                      aktif ? FontWeight.w600 : FontWeight.w500,
                   color:
-                  aktif ? _C.white : _C.textSecondary,
+                      aktif ? _C.white : _C.textSecondary,
                 ),
               ),
             ),
@@ -146,7 +307,153 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
-  // Empty state ketika belum ada notifikasi
+  Widget _buildNotificationList(
+    List<AppNotification> notifications,
+  ) {
+    return RefreshIndicator(
+      color: _C.blue,
+      onRefresh: _loadNotifications,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        itemCount: notifications.length,
+        separatorBuilder: (_, __) =>
+            const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final notification = notifications[index];
+
+          return _buildNotificationCard(notification);
+        },
+      ),
+    );
+  }
+
+  Widget _buildNotificationCard(
+    AppNotification notification,
+  ) {
+    return InkWell(
+      onTap: () => _markAsRead(notification),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: notification.isRead
+              ? _C.white
+              : const Color(0xFFEAF2FF),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _C.border),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: const BoxDecoration(
+                color: _C.background,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                notification.applicationId != null
+                    ? Icons.work_outline_rounded
+                    : Icons.notifications_none_rounded,
+                color: _C.blue,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          notification.title,
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: _C.navy,
+                          ),
+                        ),
+                      ),
+                      if (!notification.isRead) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          margin: const EdgeInsets.only(top: 5),
+                          decoration: const BoxDecoration(
+                            color: _C.blue,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    notification.body,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      height: 1.5,
+                      color: _C.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _waktuNotifikasi(notification.createdAt),
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 10,
+                      color: _C.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cloud_off_outlined,
+              size: 48,
+              color: _C.textSecondary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 13,
+                color: _C.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _loadNotifications,
+              child: const Text('Coba Lagi'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildKosong() {
     return Center(
       child: SingleChildScrollView(
@@ -157,7 +464,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Ikon lonceng dengan dekorasi titik biru
             SizedBox(
               width: 100,
               height: 100,
@@ -188,29 +494,25 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ],
               ),
             ),
-
             const SizedBox(height: 12),
-
-            // Judul
-            const Text(
-              'Belum Ada Notifikasi',
+            Text(
+              _filterAktif == 0
+                  ? 'Belum Ada Notifikasi'
+                  : 'Tidak Ada Notifikasi ${_filterLabel[_filterAktif]}',
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: _C.navy,
               ),
             ),
-
             const SizedBox(height: 8),
-
-            // Deskripsi
             const Text(
               'Notifikasi terkait progres lamaran magang, '
-                  'jadwal wawancara, dan info terbaru dari '
-                  'perusahaan akan muncul di sini setelah '
-                  'Anda mulai melamar.',
+              'jadwal wawancara, dan info terbaru dari '
+              'perusahaan akan muncul di sini setelah '
+              'Anda mulai melamar.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Poppins',
@@ -220,10 +522,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 color: _C.textSecondary,
               ),
             ),
-
             const SizedBox(height: 24),
-
-            // Tombol menuju halaman lowongan
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -244,10 +543,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      Icons.search,
-                      size: 18,
-                    ),
+                    Icon(Icons.search, size: 18),
                     SizedBox(width: 8),
                     Flexible(
                       child: Text(

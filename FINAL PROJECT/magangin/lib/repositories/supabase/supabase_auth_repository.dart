@@ -1,5 +1,7 @@
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/services/fcm_service.dart';
 import '../../core/supabase/avatar_url_helper.dart';
 import '../../core/supabase/supabase_config.dart';
 import '../../models/profile.dart';
@@ -7,9 +9,33 @@ import '../../models/sign_up_result.dart';
 import '../interfaces/auth_repository.dart';
 
 class SupabaseAuthRepository implements AuthRepository {
+  final FcmService _fcmService;
+
+  SupabaseAuthRepository(this._fcmService);
+
   SupabaseClient get _client => SupabaseConfig.client;
 
-  Future<Profile> _profileFromResponse(Map<String, dynamic> response) async {
+  // Inisialisasi FCM tanpa menghalangi autentikasi Supabase.
+  Future<void> _initializeFcmSafely() async {
+    try {
+      await _fcmService.initialize();
+    } catch (_) {
+      // Kegagalan FCM tidak boleh menghalangi autentikasi.
+    }
+  }
+
+  // Unregister FCM tanpa menghalangi proses logout Supabase.
+  Future<void> _unregisterFcmSafely() async {
+    try {
+      await _fcmService.unregister();
+    } catch (_) {
+      // Logout Supabase tetap dilanjutkan meskipun FCM gagal.
+    }
+  }
+
+  Future<Profile> _profileFromResponse(
+    Map<String, dynamic> response,
+  ) async {
     final profile = Profile.fromJson(response);
     final avatarUrl = await AvatarUrlHelper.resolve(profile.avatarUrl);
 
@@ -60,9 +86,11 @@ class SupabaseAuthRepository implements AuthRepository {
       throw Exception('Registrasi gagal. Silakan coba kembali.');
     }
 
-    // Belum ada session: pengguna harus mengonfirmasi email.
+    // Pengguna harus mengonfirmasi email jika session belum tersedia.
     if (response.session == null) {
-      return const SignUpResult(requiresEmailConfirmation: true);
+      return const SignUpResult(
+        requiresEmailConfirmation: true,
+      );
     }
 
     final profileResponse = await _client
@@ -72,11 +100,19 @@ class SupabaseAuthRepository implements AuthRepository {
         .maybeSingle();
 
     if (profileResponse == null) {
-      throw Exception('Akun berhasil dibuat, tetapi profil belum tersedia.');
+      throw Exception(
+        'Akun berhasil dibuat, tetapi profil belum tersedia.',
+      );
+    }
+
+    final profile = await _profileFromResponse(profileResponse);
+
+    if (profile.role == 'student') {
+      await _initializeFcmSafely();
     }
 
     return SignUpResult(
-      profile: await _profileFromResponse(profileResponse),
+      profile: profile,
       requiresEmailConfirmation: false,
     );
   }
@@ -107,7 +143,13 @@ class SupabaseAuthRepository implements AuthRepository {
       throw Exception('Profil pengguna tidak ditemukan.');
     }
 
-    return _profileFromResponse(profileResponse);
+    final profile = await _profileFromResponse(profileResponse);
+
+    if (profile.role == 'student') {
+      await _initializeFcmSafely();
+    }
+
+    return profile;
   }
 
   @override
@@ -131,6 +173,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
+    await _unregisterFcmSafely();
     await _client.auth.signOut();
   }
 
@@ -152,6 +195,12 @@ class SupabaseAuthRepository implements AuthRepository {
       return null;
     }
 
-    return _profileFromResponse(response);
+    final profile = await _profileFromResponse(response);
+
+    if (profile.role == 'student') {
+      await _initializeFcmSafely();
+    }
+
+    return profile;
   }
 }

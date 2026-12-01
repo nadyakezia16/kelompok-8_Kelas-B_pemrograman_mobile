@@ -87,6 +87,9 @@ class MockDocumentRepository implements DocumentRepository {
       name: name,
       filePath: oldDocument.filePath,
       createdAt: oldDocument.createdAt,
+      verificationStatus: oldDocument.verificationStatus,
+      verifiedAt: oldDocument.verifiedAt,
+      rejectionReason: oldDocument.rejectionReason,
     );
 
     _documents[index] = updatedDocument;

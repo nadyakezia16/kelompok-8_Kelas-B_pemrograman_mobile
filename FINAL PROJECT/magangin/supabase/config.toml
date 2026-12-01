@@ -1,0 +1,7 @@
+# Konfigurasi Supabase CLI untuk project Magangin.
+# Edge Function send-push-notification memvalidasi otorisasi di dalam handler
+# (x-webhook-secret, service_role key, atau JWT admin) sehingga aman dipanggil
+# dari trigger database pg_net maupun server backend tanpa mengekspos secret ke Flutter.
+
+[functions.send-push-notification]
+verify_jwt = false

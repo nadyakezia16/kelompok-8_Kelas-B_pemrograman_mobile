@@ -1,7 +1,9 @@
+
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
 import '../config.dart';
+import '../services/fcm_service.dart';
 
 // Models untuk penyimpanan Mock bersama.
 import '../../models/job.dart';
@@ -19,6 +21,7 @@ import '../../repositories/interfaces/application_repository.dart';
 import '../../repositories/interfaces/company_repository.dart';
 import '../../repositories/interfaces/admin_repository.dart';
 import '../../repositories/interfaces/notification_repository.dart';
+import '../../repositories/interfaces/device_token_repository.dart';
 
 // Mock repositories
 import '../../repositories/mock/mock_auth_repository.dart';
@@ -31,6 +34,7 @@ import '../../repositories/mock/mock_application_repository.dart';
 import '../../repositories/mock/mock_company_repository.dart';
 import '../../repositories/mock/mock_admin_repository.dart';
 import '../../repositories/mock/mock_notification_repository.dart';
+import '../../repositories/mock/mock_device_token_repository.dart';
 
 // Supabase repositories
 import '../../repositories/supabase/supabase_auth_repository.dart';
@@ -43,6 +47,7 @@ import '../../repositories/supabase/supabase_application_repository.dart';
 import '../../repositories/supabase/supabase_company_repository.dart';
 import '../../repositories/supabase/supabase_admin_repository.dart';
 import '../../repositories/supabase/supabase_notification_repository.dart';
+import '../../repositories/supabase/supabase_device_token_repository.dart';
 
 List<SingleChildWidget> get repositoryProviders {
   if (AppConfig.useMock) {
@@ -69,11 +74,21 @@ List<SingleChildWidget> get repositoryProviders {
       Provider<AuthRepository>(
         create: (context) => context.read<MockAuthRepository>(),
       ),
-      Provider<ProfileRepository>(create: (_) => MockProfileRepository()),
-      Provider<PreferenceRepository>.value(value: preferenceRepository),
-      Provider<JobRepository>.value(value: mockJobRepository),
-      Provider<SavedJobRepository>(create: (_) => MockSavedJobRepository()),
-      Provider<DocumentRepository>(create: (_) => MockDocumentRepository()),
+      Provider<ProfileRepository>(
+        create: (_) => MockProfileRepository(),
+      ),
+      Provider<PreferenceRepository>.value(
+        value: preferenceRepository,
+      ),
+      Provider<JobRepository>.value(
+        value: mockJobRepository,
+      ),
+      Provider<SavedJobRepository>(
+        create: (_) => MockSavedJobRepository(),
+      ),
+      Provider<DocumentRepository>(
+        create: (_) => MockDocumentRepository(),
+      ),
       Provider<ApplicationRepository>(
         create: (_) => MockApplicationRepository(
           sharedApplications: sharedApplications,
@@ -88,27 +103,62 @@ List<SingleChildWidget> get repositoryProviders {
           sharedHistory: sharedHistory,
         ),
       ),
-      Provider<AdminRepository>(create: (_) => MockAdminRepository()),
+      Provider<AdminRepository>(
+        create: (_) => MockAdminRepository(),
+      ),
       Provider<NotificationRepository>(
         create: (_) => MockNotificationRepository(),
+      ),
+      Provider<DeviceTokenRepository>(
+        create: (_) => MockDeviceTokenRepository(),
       ),
     ];
   }
 
   return [
-    Provider<AuthRepository>(create: (_) => SupabaseAuthRepository()),
-    Provider<ProfileRepository>(create: (_) => SupabaseProfileRepository()),
+    // Device token repository.
+    Provider<DeviceTokenRepository>(
+      create: (_) => SupabaseDeviceTokenRepository(),
+    ),
+
+    // FCM service menggunakan DeviceTokenRepository.
+    Provider<FcmService>(
+      create: (context) => FcmService(
+        deviceTokenRepository: context.read<DeviceTokenRepository>(),
+      ),
+    ),
+
+    // Auth repository menggunakan FcmService.
+    Provider<AuthRepository>(
+      create: (context) => SupabaseAuthRepository(
+        context.read<FcmService>(),
+      ),
+    ),
+
+    Provider<ProfileRepository>(
+      create: (_) => SupabaseProfileRepository(),
+    ),
     Provider<PreferenceRepository>(
       create: (_) => SupabasePreferenceRepository(),
     ),
-    Provider<JobRepository>(create: (_) => SupabaseJobRepository()),
-    Provider<SavedJobRepository>(create: (_) => SupabaseSavedJobRepository()),
-    Provider<DocumentRepository>(create: (_) => SupabaseDocumentRepository()),
+    Provider<JobRepository>(
+      create: (_) => SupabaseJobRepository(),
+    ),
+    Provider<SavedJobRepository>(
+      create: (_) => SupabaseSavedJobRepository(),
+    ),
+    Provider<DocumentRepository>(
+      create: (_) => SupabaseDocumentRepository(),
+    ),
     Provider<ApplicationRepository>(
       create: (_) => SupabaseApplicationRepository(),
     ),
-    Provider<CompanyRepository>(create: (_) => SupabaseCompanyRepository()),
-    Provider<AdminRepository>(create: (_) => SupabaseAdminRepository()),
+    Provider<CompanyRepository>(
+      create: (_) => SupabaseCompanyRepository(),
+    ),
+    Provider<AdminRepository>(
+      create: (_) => SupabaseAdminRepository(),
+    ),
     Provider<NotificationRepository>(
       create: (_) => SupabaseNotificationRepository(),
     ),

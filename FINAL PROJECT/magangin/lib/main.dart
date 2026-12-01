@@ -1,6 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    hide GlobalMaterialLocalizations;
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import 'firebase_options.dart';
 
 import 'core/config.dart';
 import 'core/supabase/supabase_config.dart';
@@ -11,10 +16,12 @@ import 'core/router/app_router.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Inisialisasi Supabase hanya jika mode Supabase aktif.
   await SupabaseConfig.initialize();
 
-  // Dengarkan event ketika pengguna membuka tautan pemulihan password.
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
   Supabase.instance.client.auth.onAuthStateChange.listen((data) {
     if (data.event == AuthChangeEvent.passwordRecovery) {
       appRouter.go('/reset-password');
@@ -35,6 +42,15 @@ class MaganginApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         title: AppConfig.appName,
         theme: AppTheme.lightTheme,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('id'),
+          Locale('en', 'US'),
+        ],
         routerConfig: appRouter,
       ),
     );

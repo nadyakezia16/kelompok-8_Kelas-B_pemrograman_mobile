@@ -466,7 +466,32 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   // Kartu dokumen dengan tombol titik tiga.
+
+  // Kartu dokumen dengan status verifikasi.
   Widget _buildDocumentCard(DocumentItem document) {
+    final String statusLabel;
+    final Color statusColor;
+    final Color statusBackground;
+
+    switch (document.verificationStatus) {
+      case 'verified':
+        statusLabel = 'Terverifikasi';
+        statusColor = const Color(0xFF15803D);
+        statusBackground = const Color(0xFFDCFCE7);
+        break;
+      case 'rejected':
+        statusLabel = 'Ditolak';
+        statusColor = const Color(0xFFDC2626);
+        statusBackground = const Color(0xFFFEE2E2);
+        break;
+      case 'pending':
+      default:
+        statusLabel = 'Menunggu Verifikasi';
+        statusColor = const Color(0xFFD97706);
+        statusBackground = const Color(0xFFFEF3C7);
+        break;
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -478,6 +503,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         ),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 46,
@@ -499,7 +525,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               children: [
                 Text(
                   document.name,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 13,
@@ -515,6 +541,37 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     color: AppColors.textSecondary,
                   ),
                 ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusBackground,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: statusColor,
+                    ),
+                  ),
+                ),
+                if (document.verificationStatus == 'rejected' &&
+                    document.rejectionReason != null &&
+                    document.rejectionReason!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Alasan: ${document.rejectionReason}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFFDC2626),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -524,6 +581,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     );
   }
 
+  // Menampilkan kategori dokumen dan daftar dokumennya.
   Widget _buildSection({
     required _DocumentCategory category,
     required List<DocumentItem> documents,

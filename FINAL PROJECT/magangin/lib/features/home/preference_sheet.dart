@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 
 class _C {
   static const background = Color(0xFFF0F5FC);
@@ -11,56 +12,45 @@ class _C {
   static const softTag = Color(0xFFEBF3FE);
 }
 
-// Data pilihan pengguna
 class PreferensiData {
   final Set<String> bidang;
-  final String jenjang;
-  final int semester;
   final List<String> kota;
   final Set<String> tipeKerja;
-  final bool wajibBerbayar;
-  final bool magangBersertifikat;
+  final int? durasiBulan;
 
   const PreferensiData({
     required this.bidang,
-    required this.jenjang,
-    required this.semester,
     required this.kota,
     required this.tipeKerja,
-    required this.wajibBerbayar,
-    required this.magangBersertifikat,
+    this.durasiBulan,
   });
 
-  // Nilai bawaan (juga dipakai tombol "Reset Default")
   factory PreferensiData.awal() {
-    return PreferensiData(
-      bidang: {'UI/UX Design', 'Graphic Design'},
-      jenjang: 'S1 / D4',
-      semester: 6,
-      kota: ['Jakarta Selatan'],
-      tipeKerja: {'Hybrid'},
-      wajibBerbayar: true,
-      magangBersertifikat: true,
+    return const PreferensiData(
+      bidang: {'Software Development', 'Mobile Development'},
+      kota: ['Makassar', 'Jakarta'],
+      tipeKerja: {'Remote', 'Hybrid'},
+      durasiBulan: 3,
     );
   }
 }
 
-// Membuka sheet dan mengembalikan hasil pilihan
 Future<PreferensiData?> tampilkanPreferensi(
-    BuildContext context,
-    PreferensiData awal,
-    ) {
+  BuildContext context,
+  PreferensiData awal,
+) {
   return showModalBottomSheet<PreferensiData>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    barrierColor: const Color(0x73000000), // hitam ±45%
+    barrierColor: const Color(0x73000000),
     builder: (_) => _PreferensiSheet(awal: awal),
   );
 }
 
 class _PreferensiSheet extends StatefulWidget {
   final PreferensiData awal;
+
   const _PreferensiSheet({required this.awal});
 
   @override
@@ -69,6 +59,8 @@ class _PreferensiSheet extends StatefulWidget {
 
 class _PreferensiSheetState extends State<_PreferensiSheet> {
   static const _daftarBidang = [
+    'Software Development',
+    'Mobile Development',
     'UI/UX Design',
     'Graphic Design',
     'Frontend Dev',
@@ -76,16 +68,14 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
     'Data Analyst',
     'Digital Marketing',
   ];
-  static const _daftarJenjang = ['D3', 'S1 / D4'];
+
   static const _daftarTipe = ['Onsite', 'Remote', 'Hybrid'];
+  static const _daftarDurasi = [1, 2, 3, 6, 12];
 
   late Set<String> _bidang;
-  late String _jenjang;
-  late int _semester;
   late List<String> _kota;
   late Set<String> _tipe;
-  late bool _berbayar;
-  late bool _mbkm;
+  late int? _durasiBulan;
 
   final _kotaController = TextEditingController();
   final _kotaFocus = FocusNode();
@@ -96,15 +86,11 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
     _isi(widget.awal);
   }
 
-  // Salin data ke pilihan sementara (supaya Batal tidak mengubah apa pun)
-  void _isi(PreferensiData d) {
-    _bidang = {...d.bidang};
-    _jenjang = d.jenjang;
-    _semester = d.semester;
-    _kota = [...d.kota];
-    _tipe = {...d.tipeKerja};
-    _berbayar = d.wajibBerbayar;
-    _mbkm = d.magangBersertifikat;
+  void _isi(PreferensiData data) {
+    _bidang = {...data.bidang};
+    _kota = [...data.kota];
+    _tipe = {...data.tipeKerja};
+    _durasiBulan = data.durasiBulan;
   }
 
   @override
@@ -122,25 +108,29 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
     Navigator.of(context).pop(
       PreferensiData(
         bidang: _bidang,
-        jenjang: _jenjang,
-        semester: _semester,
         kota: _kota,
         tipeKerja: _tipe,
-        wajibBerbayar: _berbayar,
-        magangBersertifikat: _mbkm,
+        durasiBulan: _durasiBulan,
       ),
     );
   }
 
   void _tambahKota() {
     final teks = _kotaController.text.trim();
+
     if (teks.isEmpty) {
       _kotaFocus.requestFocus();
       return;
     }
-    if (!_kota.contains(teks)) {
+
+    final sudahAda = _kota.any(
+      (kota) => kota.toLowerCase() == teks.toLowerCase(),
+    );
+
+    if (!sudahAda) {
       setState(() => _kota.add(teks));
     }
+
     _kotaController.clear();
   }
 
@@ -159,18 +149,20 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
     final tinggiMaks = MediaQuery.of(context).size.height * 0.92;
 
     return Padding(
-      // Naik saat keyboard muncul
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         constraints: BoxConstraints(maxHeight: tinggiMaks),
         decoration: const BoxDecoration(
           color: _C.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(24),
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Garis kecil untuk digeser
             Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 6),
               child: Container(
@@ -192,15 +184,11 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
                   children: [
                     _buildBidang(),
                     _jarak(),
-                    _buildPendidikan(),
-                    _jarak(),
                     _buildLokasi(),
                     _jarak(),
                     _buildTipeKerja(),
                     _jarak(),
-                    _buildUangSaku(),
-                    _jarak(),
-                    _buildProgramKampus(),
+                    _buildDurasi(),
                     const SizedBox(height: 8),
                   ],
                 ),
@@ -215,7 +203,6 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
 
   Widget _jarak() => const SizedBox(height: 22);
 
-  // Judul, subteks, Reset Default, tombol tutup
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 8, 12),
@@ -241,7 +228,6 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 12,
-                    fontWeight: FontWeight.w400,
                     color: _C.textSecondary,
                   ),
                 ),
@@ -265,14 +251,17 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
           ),
           IconButton(
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close, size: 20, color: _C.navy),
+            icon: const Icon(
+              Icons.close,
+              size: 20,
+              color: _C.navy,
+            ),
           ),
         ],
       ),
     );
   }
 
-  // ---------- Seksi 1: Bidang minat ----------
   Widget _buildBidang() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,64 +269,33 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
         _judulSeksi(
           Icons.work_outline,
           'Bidang Minat & Karier',
-          'Multi-select (${_bidang.length} dipilih)',
+          '${_bidang.length} dipilih',
         ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: _daftarBidang
-              .map((b) => _chipPilihan(
-            b,
-            _bidang.contains(b),
-                () => _toggle(_bidang, b),
-          ))
-              .toList(),
+          children: _daftarBidang.map((bidang) {
+            return _chipPilihan(
+              bidang,
+              _bidang.contains(bidang),
+              () => _toggle(_bidang, bidang),
+            );
+          }).toList(),
         ),
       ],
     );
   }
 
-  // ---------- Seksi 2: Jenjang dan semester ----------
-  Widget _buildPendidikan() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _judulSeksi(Icons.school_outlined, 'Tingkat Pendidikan & Semester', null),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _dropdown<String>(
-                label: 'Jenjang',
-                nilai: _jenjang,
-                pilihan: _daftarJenjang,
-                teks: (v) => v,
-                onChanged: (v) => setState(() => _jenjang = v),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _dropdown<int>(
-                label: 'Semester Aktif',
-                nilai: _semester,
-                pilihan: List.generate(14, (i) => i + 1),
-                teks: (v) => 'Semester $v',
-                onChanged: (v) => setState(() => _semester = v),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  // ---------- Seksi 3: Lokasi ----------
   Widget _buildLokasi() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _judulSeksi(Icons.location_on_outlined, 'Lokasi Magang', null),
+        _judulSeksi(
+          Icons.location_on_outlined,
+          'Lokasi Magang',
+          null,
+        ),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -348,7 +306,11 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.search, size: 18, color: _C.textSecondary),
+              const Icon(
+                Icons.search,
+                size: 18,
+                color: _C.textSecondary,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: TextField(
@@ -359,17 +321,13 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
                   style: const TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 13,
-                    fontWeight: FontWeight.w500,
                     color: _C.navy,
                   ),
-                  // Semua border dimatikan karena theme aplikasi
-                  // memberi garis dan isi putih pada kolom isian.
                   decoration: const InputDecoration(
-                    hintText: 'Jakarta & Sekitarnya',
+                    hintText: 'Masukkan kota',
                     hintStyle: TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 13,
-                      fontWeight: FontWeight.w500,
                       color: _C.textSecondary,
                     ),
                     filled: false,
@@ -381,6 +339,13 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
                   ),
                 ),
               ),
+              IconButton(
+                onPressed: _tambahKota,
+                icon: const Icon(
+                  Icons.add_circle_outline,
+                  color: _C.blue,
+                ),
+              ),
             ],
           ),
         ),
@@ -388,185 +353,125 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [
-            ..._kota.map(
-                  (k) => Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: _C.softTag,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      k,
-                      style: const TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: _C.blue,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      onTap: () => setState(() => _kota.remove(k)),
-                      child:
-                      const Icon(Icons.close, size: 14, color: _C.blue),
-                    ),
-                  ],
-                ),
+          children: _kota.map((kota) {
+            return Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 7,
               ),
-            ),
-            GestureDetector(
-              onTap: _tambahKota,
-              child: Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: _C.softTag,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.add, size: 14, color: _C.blue),
-                    SizedBox(width: 4),
-                    Text(
-                      'Tambah Kota',
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: _C.blue,
-                      ),
-                    ),
-                  ],
-                ),
+              decoration: BoxDecoration(
+                color: _C.softTag,
+                borderRadius: BorderRadius.circular(10),
               ),
-            ),
-          ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    kota,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: _C.blue,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: () => setState(() => _kota.remove(kota)),
+                    child: const Icon(
+                      Icons.close,
+                      size: 14,
+                      color: _C.blue,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
         ),
       ],
     );
   }
 
-  // ---------- Seksi 4: Tipe kerja ----------
   Widget _buildTipeKerja() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _judulSeksi(Icons.apartment_outlined, 'Tipe Kerja', null),
+        _judulSeksi(
+          Icons.apartment_outlined,
+          'Tipe Kerja',
+          null,
+        ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: _daftarTipe
-              .map((t) => _chipPilihan(
-            t,
-            _tipe.contains(t),
-                () => _toggle(_tipe, t),
-          ))
-              .toList(),
+          children: _daftarTipe.map((tipe) {
+            return _chipPilihan(
+              tipe,
+              _tipe.contains(tipe),
+              () => _toggle(_tipe, tipe),
+            );
+          }).toList(),
         ),
       ],
     );
   }
 
-  // ---------- Seksi 5: Uang saku ----------
-  Widget _buildUangSaku() {
+  Widget _buildDurasi() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _judulSeksi(Icons.payments_outlined, 'Ekspektasi Uang Saku', null),
+        _judulSeksi(
+          Icons.calendar_month_outlined,
+          'Durasi Magang',
+          null,
+        ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: _C.background,
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: _C.border),
           ),
-          child: Row(
-            children: [
-              _segmen('Semua (Termasuk Unpaid)', !_berbayar,
-                      () => setState(() => _berbayar = false)),
-              _segmen('Wajib Berbayar', _berbayar,
-                      () => setState(() => _berbayar = true)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ---------- Seksi 6: Program kampus ----------
-  Widget _buildProgramKampus() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _judulSeksi(Icons.workspace_premium_outlined, 'Program Kampus', null),
-        const SizedBox(height: 12),
-        GestureDetector(
-          onTap: () => setState(() => _mbkm = !_mbkm),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: _C.background,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _C.border),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: _mbkm ? _C.blue : _C.white,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: _mbkm ? _C.blue : _C.handle),
-                  ),
-                  child: _mbkm
-                      ? const Icon(Icons.check, size: 16, color: _C.white)
-                      : null,
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<int?>(
+              value: _durasiBulan,
+              isExpanded: true,
+              dropdownColor: _C.white,
+              hint: const Text('Pilih durasi'),
+              items: [
+                const DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('Semua durasi'),
                 ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Magang Bersertifikat',
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: _C.navy,
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Konversi SKS resmi melalui program MBKM',
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w400,
-                          color: _C.textSecondary,
-                        ),
-                      ),
-                    ],
+                ..._daftarDurasi.map(
+                  (durasi) => DropdownMenuItem<int?>(
+                    value: durasi,
+                    child: Text('$durasi bulan'),
                   ),
                 ),
               ],
+              onChanged: (value) {
+                setState(() => _durasiBulan = value);
+              },
             ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Pilih durasi yang diinginkan atau semua durasi.',
+          style: TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 11,
+            color: _C.textSecondary,
           ),
         ),
       ],
     );
   }
 
-  // Tombol Simpan dan Batal di bagian bawah
   Widget _buildFooter() {
     return Container(
       decoration: const BoxDecoration(
@@ -608,15 +513,13 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
               SizedBox(
                 width: double.infinity,
                 height: 44,
-                child: ElevatedButton(
+                child: OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _C.white,
+                  style: OutlinedButton.styleFrom(
                     foregroundColor: _C.navy,
-                    elevation: 0,
+                    side: const BorderSide(color: _C.border),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      side: const BorderSide(color: _C.border),
                     ),
                   ),
                   child: const Text(
@@ -637,10 +540,11 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
     );
   }
 
-  // ---------- Komponen kecil ----------
-
-  // Judul seksi: ikon + judul + keterangan kecil di kanan
-  Widget _judulSeksi(IconData ikon, String judul, String? keterangan) {
+  Widget _judulSeksi(
+    IconData ikon,
+    String judul,
+    String? keterangan,
+  ) {
     return Row(
       children: [
         Icon(ikon, size: 18, color: _C.navy),
@@ -662,7 +566,6 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
             style: const TextStyle(
               fontFamily: 'Poppins',
               fontSize: 11,
-              fontWeight: FontWeight.w400,
               color: _C.textSecondary,
             ),
           ),
@@ -670,16 +573,24 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
     );
   }
 
-  // Chip pilihan: biru + centang kalau aktif, putih berbingkai kalau tidak
-  Widget _chipPilihan(String label, bool aktif, VoidCallback onTap) {
+  Widget _chipPilihan(
+    String label,
+    bool aktif,
+    VoidCallback onTap,
+  ) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 8,
+        ),
         decoration: BoxDecoration(
           color: aktif ? _C.blue : _C.white,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: aktif ? _C.blue : _C.border),
+          border: Border.all(
+            color: aktif ? _C.blue : _C.border,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -695,103 +606,13 @@ class _PreferensiSheetState extends State<_PreferensiSheet> {
             ),
             if (aktif) ...[
               const SizedBox(width: 6),
-              const Icon(Icons.check, size: 14, color: _C.white),
+              const Icon(
+                Icons.check,
+                size: 14,
+                color: _C.white,
+              ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-
-  // Kolom pilihan (dropdown) dengan label kecil di atas
-  Widget _dropdown<T>({
-    required String label,
-    required T nilai,
-    required List<T> pilihan,
-    required String Function(T) teks,
-    required ValueChanged<T> onChanged,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            color: _C.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: _C.background,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _C.border),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<T>(
-              value: nilai,
-              isExpanded: true,
-              dropdownColor: _C.white,
-              icon: const Icon(Icons.keyboard_arrow_down,
-                  size: 20, color: _C.navy),
-              style: const TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: _C.navy,
-              ),
-              items: pilihan
-                  .map((p) => DropdownMenuItem<T>(
-                value: p,
-                child: Text(teks(p)),
-              ))
-                  .toList(),
-              onChanged: (v) {
-                if (v != null) onChanged(v);
-              },
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // Satu bagian dari bar pilihan (segmented)
-  Widget _segmen(String label, bool aktif, VoidCallback onTap) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: aktif ? _C.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-            boxShadow: aktif
-                ? const [
-              BoxShadow(
-                color: Color(0x14142C50),
-                blurRadius: 6,
-                offset: Offset(0, 2),
-              ),
-            ]
-                : null,
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 12,
-              fontWeight: aktif ? FontWeight.w600 : FontWeight.w500,
-              color: aktif ? _C.navy : _C.textSecondary,
-            ),
-          ),
         ),
       ),
     );

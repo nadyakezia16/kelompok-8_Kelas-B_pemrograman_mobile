@@ -48,3 +48,12 @@ app.*.map.json
 .widget_preview/
 
 /android/build/
+
+# Environment variables and private credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*service-account*.json
+*service_account*.json

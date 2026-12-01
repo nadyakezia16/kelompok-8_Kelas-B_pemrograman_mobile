@@ -200,7 +200,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
           ),
           IconButton(
             onPressed: () {
-              _showMessage('Belum ada notifikasi baru.');
+              context.push('/notifications');
             },
             icon: const Icon(
               Icons.notifications_none,

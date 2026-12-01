@@ -895,10 +895,6 @@ class _SearchResultScreenState
                                 'Surabaya',
                                 _selectedLocations,
                               ),
-                              filterChip(
-                                'Remote',
-                                _selectedLocations,
-                              ),
                             ],
                           ),
                           filterSection(

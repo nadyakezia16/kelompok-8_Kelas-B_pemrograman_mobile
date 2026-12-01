@@ -269,8 +269,8 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        width: 350,
-        padding: const EdgeInsets.all(16),
+        width: 280,
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: white,
           borderRadius: BorderRadius.circular(20),
@@ -497,12 +497,31 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               context.push('/notifications');
             },
-            icon: const Icon(Icons.notifications_none, size: 25, color: navy),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_none, size: 25, color: navy),
+                Positioned(
+                  right: -1,
+                  top: -1,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: blue,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: white, width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(width: 12),
           GestureDetector(
             onTap: () async {
               await context.push('/profile');
+
               if (mounted) {
                 _loadProfile();
               }
@@ -510,11 +529,13 @@ class _HomeScreenState extends State<HomeScreen> {
             child: CircleAvatar(
               radius: 23,
               backgroundColor: const Color(0xFFE2E8F4),
-              backgroundImage: _currentProfile?.avatarUrl != null &&
+              backgroundImage:
+                  _currentProfile?.avatarUrl != null &&
                       _currentProfile!.avatarUrl!.startsWith('http')
                   ? NetworkImage(_currentProfile!.avatarUrl!)
                   : null,
-              child: _currentProfile?.avatarUrl == null ||
+              child:
+                  _currentProfile?.avatarUrl == null ||
                       !_currentProfile!.avatarUrl!.startsWith('http')
                   ? const Icon(Icons.person, size: 28, color: secondary)
                   : null,
@@ -560,34 +581,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          Stack(
-            children: [
-              CircleAvatar(
-                radius: 31,
-                backgroundColor: const Color(0xFFE2E8F4),
-                backgroundImage: _currentProfile?.avatarUrl != null &&
-                        _currentProfile!.avatarUrl!.startsWith('http')
-                    ? NetworkImage(_currentProfile!.avatarUrl!)
-                    : null,
-                child: _currentProfile?.avatarUrl == null ||
-                        !_currentProfile!.avatarUrl!.startsWith('http')
-                    ? const Icon(Icons.person, size: 38, color: secondary)
-                    : null,
-              ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 15,
-                  height: 15,
-                  decoration: BoxDecoration(
-                    color: blue,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: white, width: 2),
-                  ),
-                ),
-              ),
-            ],
+          CircleAvatar(
+            radius: 31,
+            backgroundColor: const Color(0xFFE2E8F4),
+            backgroundImage:
+                _currentProfile?.avatarUrl != null &&
+                    _currentProfile!.avatarUrl!.startsWith('http')
+                ? NetworkImage(_currentProfile!.avatarUrl!)
+                : null,
+            child:
+                _currentProfile?.avatarUrl == null ||
+                    !_currentProfile!.avatarUrl!.startsWith('http')
+                ? const Icon(Icons.person, size: 38, color: secondary)
+                : null,
           ),
         ],
       ),
@@ -652,9 +658,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const SearchResultScreen(
-                      openFilterOnLoad: true,
-                    ),
+                    builder: (context) =>
+                        const SearchResultScreen(openFilterOnLoad: true),
                   ),
                 );
               },
@@ -721,22 +726,26 @@ class _HomeScreenState extends State<HomeScreen> {
               ? const Center(child: CircularProgressIndicator(color: blue))
               : _recommendedJobs.isEmpty
               ? const Center(
-            child: Text(
-              'Belum ada rekomendasi magang.',
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 12,
-                color: secondary,
-              ),
-            ),
-          )
-              : ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(left: 20, right: 20),
-            children: _recommendedJobs
-                .map(_buildRecommendationCard)
-                .toList(),
-          ),
+                  child: Text(
+                    'Belum ada rekomendasi magang.',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      color: secondary,
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.only(left: 20, right: 20),
+                  itemCount: _recommendedJobs.length,
+                  itemBuilder: (context, index) {
+                    return _buildRecommendationCard(_recommendedJobs[index]);
+                  },
+                  separatorBuilder: (context, index) {
+                    return const SizedBox(width: 12);
+                  },
+                ),
         ),
       ],
     );
@@ -796,7 +805,7 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           else
             ..._latestJobs.map(
-                  (job) => Padding(
+              (job) => Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: _buildJobCard(job),
               ),
@@ -916,8 +925,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 11,
-                          fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w500,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                           color: isSelected ? blue : secondary,
                         ),
                       ),

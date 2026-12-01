@@ -45,6 +45,7 @@ class SupabaseAuthRepository implements AuthRepository {
     final response = await _client.auth.signUp(
       email: email.trim(),
       password: password,
+      emailRedirectTo: 'com.magangin.magangin://login-callback',
       data: {
         'full_name': fullName,
         'role': 'student',
@@ -107,6 +108,25 @@ class SupabaseAuthRepository implements AuthRepository {
     }
 
     return _profileFromResponse(profileResponse);
+  }
+
+  @override
+  Future<void> resetPasswordForEmail({
+    required String email,
+  }) async {
+    await _client.auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: 'com.magangin.magangin://login-callback',
+    );
+  }
+
+  @override
+  Future<void> updatePassword({
+    required String newPassword,
+  }) async {
+    await _client.auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
   }
 
   @override

@@ -42,16 +42,17 @@ class StudentBottomNavigation extends StatelessWidget {
       _NavItem(Icons.person_outline, Icons.person, 'Profil'),
     ];
 
-    return Container(
-      decoration: const BoxDecoration(
+      return Material(
         color: white,
-        border: Border(
-          top: BorderSide(
-            color: Color(0xFFE2E8F4),
-            width: 0.5,
+        child: Container(
+          decoration: const BoxDecoration(
+            border: Border(
+              top: BorderSide(
+                color: Color(0xFFE2E8F4),
+                width: 0.5,
+              ),
+            ),
           ),
-        ),
-      ),
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -92,7 +93,8 @@ class StudentBottomNavigation extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 }
 

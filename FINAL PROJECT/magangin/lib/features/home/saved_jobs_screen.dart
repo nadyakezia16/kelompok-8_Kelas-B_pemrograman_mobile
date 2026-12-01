@@ -1,11 +1,12 @@
-
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../models/job.dart';
 import '../../repositories/interfaces/job_repository.dart';
 import '../../repositories/interfaces/saved_job_repository.dart';
+import '../../models/profile.dart';
+import '../../repositories/interfaces/auth_repository.dart';
 import 'detail_job_screen.dart';
 import 'job_view_mapper.dart';
 
@@ -16,8 +17,10 @@ class SavedJobsScreen extends StatefulWidget {
   State<SavedJobsScreen> createState() => _SavedJobsScreenState();
 }
 
+Profile? _currentProfile;
+
 class _SavedJobsScreenState extends State<SavedJobsScreen> {
-  int _selectedIndex = 1;
+  final int _selectedIndex = 1;
   bool _isLoading = true;
 
   List<Map<String, dynamic>> _savedJobs = [];
@@ -37,6 +40,21 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
   void initState() {
     super.initState();
     _loadSavedJobs();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await context.read<AuthRepository>().currentProfile();
+
+      if (!mounted) return;
+
+      setState(() {
+        _currentProfile = profile;
+      });
+    } catch (e) {
+      // Pertahankan avatar default jika profil gagal dimuat.
+    }
   }
 
   Future<void> _loadSavedJobs() async {
@@ -134,10 +152,26 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
             ),
           ),
           const SizedBox(width: 4),
-          const CircleAvatar(
-            radius: 19,
-            backgroundColor: Color(0xFFE2E8F0),
-            child: Icon(Icons.person, size: 22, color: secondary),
+          InkWell(
+            onTap: () async {
+              await context.push('/profile');
+              if (mounted) {
+                _loadProfile();
+              }
+            },
+            borderRadius: BorderRadius.circular(30),
+            child: CircleAvatar(
+              radius: 19,
+              backgroundColor: const Color(0xFFE2E8F0),
+              backgroundImage: _currentProfile?.avatarUrl != null &&
+                      _currentProfile!.avatarUrl!.startsWith('http')
+                  ? NetworkImage(_currentProfile!.avatarUrl!)
+                  : null,
+              child: _currentProfile?.avatarUrl == null ||
+                      !_currentProfile!.avatarUrl!.startsWith('http')
+                  ? const Icon(Icons.person, size: 22, color: secondary)
+                  : null,
+            ),
           ),
         ],
       ),
@@ -414,8 +448,12 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                   onTap: () {
                     if (index == 0) {
                       Navigator.pop(context);
-                    } else if (index != 1) {
-                      _showMessage('${item.label} belum tersedia.');
+                    } else if (index == 1) {
+                      return;
+                    } else if (index == 2) {
+                      context.push('/applications');
+                    } else if (index == 3) {
+                      context.push('/profile');
                     }
                   },
                   child: Column(

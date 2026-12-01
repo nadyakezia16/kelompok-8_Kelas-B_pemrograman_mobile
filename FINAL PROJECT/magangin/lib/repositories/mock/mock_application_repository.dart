@@ -9,13 +9,9 @@ class MockApplicationRepository implements ApplicationRepository {
   }) : _applications = sharedApplications ?? [],
        _history = sharedHistory ?? [];
 
-  // Daftar lamaran yang digunakan bersama repository perusahaan.
   final List<Application> _applications;
-
-  // Riwayat status yang digunakan bersama repository perusahaan.
   final List<StatusHistory> _history;
 
-  // Akses daftar lamaran untuk repository lain.
   List<Application> get applications => _applications;
 
   @override
@@ -23,16 +19,16 @@ class MockApplicationRepository implements ApplicationRepository {
     required String jobId,
     required String cvDocumentId,
     String? coverLetterDocumentId,
+    String? internshipLetterDocumentId,
+    String? internshipProposalDocumentId,
     String? message,
   }) async {
-    // Memastikan mahasiswa sudah terverifikasi.
     const verificationStatus = 'verified';
 
     if (verificationStatus != 'verified') {
       throw Exception('Akun mahasiswa harus terverifikasi sebelum melamar.');
     }
 
-    // Memeriksa apakah mahasiswa sudah pernah melamar.
     final alreadyApplied = _applications.any(
       (application) =>
           application.jobId == jobId &&
@@ -52,6 +48,8 @@ class MockApplicationRepository implements ApplicationRepository {
       studentId: 'student-001',
       cvDocumentId: cvDocumentId,
       coverLetterDocumentId: coverLetterDocumentId,
+      internshipLetterDocumentId: internshipLetterDocumentId,
+      internshipProposalDocumentId: internshipProposalDocumentId,
       message: message,
       status: 'sent',
       createdAt: now,
@@ -115,6 +113,8 @@ class MockApplicationRepository implements ApplicationRepository {
       cvDocumentId: application.cvDocumentId,
       khsDocumentId: application.khsDocumentId,
       coverLetterDocumentId: application.coverLetterDocumentId,
+      internshipLetterDocumentId: application.internshipLetterDocumentId,
+      internshipProposalDocumentId: application.internshipProposalDocumentId,
       message: application.message,
       status: 'cancelled',
       companyNote: application.companyNote,

@@ -1,11 +1,14 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/student_bottom_navigation.dart';
 import '../../models/application.dart';
 import '../../repositories/interfaces/application_repository.dart';
+import '../home/search_result_screen.dart';
+import '../../models/profile.dart';
+import '../../repositories/interfaces/auth_repository.dart';
 import 'application_detail_screen.dart';
 
 class ApplicationsScreen extends StatefulWidget {
@@ -14,6 +17,8 @@ class ApplicationsScreen extends StatefulWidget {
   @override
   State<ApplicationsScreen> createState() => _ApplicationsScreenState();
 }
+
+Profile? _currentProfile;
 
 class _ApplicationsScreenState extends State<ApplicationsScreen> {
   late Future<List<Application>> _applicationsFuture;
@@ -35,6 +40,21 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
   void initState() {
     super.initState();
     _applicationsFuture = _loadApplications();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await context.read<AuthRepository>().currentProfile();
+
+      if (!mounted) return;
+
+      setState(() {
+        _currentProfile = profile;
+      });
+    } catch (e) {
+      // Pertahankan avatar default jika profil gagal dimuat.
+    }
   }
 
   Future<List<Application>> _loadApplications() {
@@ -128,42 +148,29 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
     }).length;
   }
 
-  List<Application> _filteredApplications(
-      List<Application> applications,
-      ) {
+  List<Application> _filteredApplications(List<Application> applications) {
     if (_selectedStatus == 'all') {
       return applications;
     }
 
     return applications
-        .where(
-          (application) => application.status == _selectedStatus,
-    )
+        .where((application) => application.status == _selectedStatus)
         .toList();
   }
 
   void _showMessage(String message) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _buildHeader() {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 10,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: const BoxDecoration(
         color: AppColors.background,
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.border,
-            width: 0.7,
-          ),
-        ),
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 0.7)),
       ),
       child: Row(
         children: [
@@ -201,14 +208,31 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
             ),
           ),
           const SizedBox(width: 5),
-          const CircleAvatar(
-            radius: 17,
-            backgroundColor: Colors.white,
-            child: Icon(
-              Icons.person,
-              color: AppColors.primary,
-              size: 21,
+          IconButton(
+            onPressed: () async {
+              await context.push('/profile');
+              if (mounted) {
+                _loadProfile();
+              }
+            },
+            icon: CircleAvatar(
+              radius: 17,
+              backgroundColor: Colors.white,
+              backgroundImage: _currentProfile?.avatarUrl != null &&
+                      _currentProfile!.avatarUrl!.startsWith('http')
+                  ? NetworkImage(_currentProfile!.avatarUrl!)
+                  : null,
+              child: _currentProfile?.avatarUrl == null ||
+                      !_currentProfile!.avatarUrl!.startsWith('http')
+                  ? const Icon(
+                      Icons.person,
+                      color: AppColors.primary,
+                      size: 21,
+                    )
+                  : null,
             ),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
           ),
         ],
       ),
@@ -244,10 +268,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 11,
-              vertical: 8,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             decoration: BoxDecoration(
               color: const Color(0xFFE5EFFF),
               borderRadius: BorderRadius.circular(20),
@@ -290,10 +311,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
           final filter = _filters[index];
           final selected = _selectedStatus == filter.value;
 
-          final count = _countStatus(
-            applications,
-            filter.value,
-          );
+          final count = _countStatus(applications, filter.value);
 
           return ChoiceChip(
             selected: selected,
@@ -301,9 +319,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
             label: Text(
               '${filter.label} ($count)',
               style: TextStyle(
-                color: selected
-                    ? Colors.white
-                    : AppColors.textSecondary,
+                color: selected ? Colors.white : AppColors.textSecondary,
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
               ),
@@ -311,9 +327,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
             selectedColor: AppColors.button,
             backgroundColor: Colors.white,
             side: BorderSide(
-              color: selected
-                  ? AppColors.button
-                  : AppColors.border,
+              color: selected ? AppColors.button : AppColors.border,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
@@ -329,15 +343,10 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
     );
   }
 
-  Widget _buildEmptyState({
-    required bool filtered,
-  }) {
+  Widget _buildEmptyState({required bool filtered}) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 30,
-          vertical: 35,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 35),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -349,18 +358,14 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                filtered
-                    ? Icons.search_off
-                    : Icons.description_outlined,
+                filtered ? Icons.search_off : Icons.description_outlined,
                 size: 42,
                 color: AppColors.button,
               ),
             ),
             const SizedBox(height: 18),
             Text(
-              filtered
-                  ? 'Tidak Ada Lamaran'
-                  : 'Belum Ada Lamaran',
+              filtered ? 'Tidak Ada Lamaran' : 'Belum Ada Lamaran',
               style: const TextStyle(
                 color: AppColors.primary,
                 fontSize: 17,
@@ -369,9 +374,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              filtered
-                  ? 'Belum ada lamaran dengan status ini.'
-                  : 'Kamu belum mengirim lamaran magang. Yuk, temukan kesempatan magang yang sesuai dengan minatmu!',
+              filtered ? 'Belum ada lamaran dengan status ini.' : 'Kamu belum mengirim lamaran magang. Yuk, temukan kesempatan magang yang sesuai dengan minatmu!',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: AppColors.textSecondary,
@@ -385,9 +388,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
-                    _showMessage(
-                      'Silakan buka menu Eksplorasi untuk mencari lowongan magang.',
-                    );
+                    context.push('/search', extra: const SearchResultScreen());
                   },
                   icon: const Icon(Icons.search, size: 18),
                   label: const Text('Cari Lowongan Magang'),
@@ -404,16 +405,11 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
     final color = _statusColor(status);
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 6,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: color.withValues(alpha: 0.15),
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.15)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -450,9 +446,8 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
     final location = job?.location ?? 'Lokasi tidak tersedia';
     final status = application.status;
 
-    final canCancel = status == 'sent' ||
-        status == 'viewed' ||
-        status == 'processing';
+    final canCancel =
+        status == 'sent' || status == 'viewed' || status == 'processing';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 13),
@@ -484,9 +479,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  companyName.isNotEmpty
-                      ? companyName[0].toUpperCase()
-                      : 'M',
+                  companyName.isNotEmpty ? companyName[0].toUpperCase() : 'M',
                   style: TextStyle(
                     color: _statusColor(status),
                     fontSize: 13,
@@ -565,10 +558,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
             ],
           ),
           const SizedBox(height: 13),
-          const Divider(
-            height: 1,
-            color: AppColors.border,
-          ),
+          const Divider(height: 1, color: AppColors.border),
           const SizedBox(height: 11),
           Row(
             children: [
@@ -576,16 +566,11 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _confirmCancel(application),
-                    icon: const Icon(
-                      Icons.undo,
-                      size: 15,
-                    ),
+                    icon: const Icon(Icons.undo, size: 15),
                     label: const Text('Tarik Lamaran'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primary,
-                      side: const BorderSide(
-                        color: AppColors.border,
-                      ),
+                      side: const BorderSide(color: AppColors.border),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 5,
                         vertical: 10,
@@ -599,16 +584,11 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () => _showApplicationDetail(application),
-                  icon: const Icon(
-                    Icons.visibility_outlined,
-                    size: 15,
-                  ),
+                  icon: const Icon(Icons.visibility_outlined, size: 15),
                   label: const Text('Lihat Detail'),
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(0, 38),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
                     textStyle: const TextStyle(fontSize: 10),
                   ),
                 ),
@@ -626,9 +606,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Tarik Lamaran?'),
-          content: const Text(
-            'Apakah kamu yakin ingin menarik lamaran ini?',
-          ),
+          content: const Text('Apakah kamu yakin ingin menarik lamaran ini?'),
           actions: [
             TextButton(
               onPressed: () {
@@ -650,9 +628,9 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
     if (confirmed != true || !mounted) return;
 
     try {
-      await context
-          .read<ApplicationRepository>()
-          .cancelApplication(application.id);
+      await context.read<ApplicationRepository>().cancelApplication(
+        application.id,
+      );
 
       if (!mounted) return;
 
@@ -677,10 +655,8 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => ApplicationDetailScreen(
-          application: application,
-          job: job,
-        ),
+        builder: (context) =>
+            ApplicationDetailScreen(application: application, job: job),
       ),
     );
   }
@@ -692,24 +668,22 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
       onRefresh: _refreshApplications,
       child: filtered.isEmpty
           ? ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          SizedBox(
-            height: MediaQuery.of(context).size.height * 0.40,
-            child: _buildEmptyState(
-              filtered: applications.isNotEmpty,
-            ),
-          ),
-        ],
-      )
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: MediaQuery.of(context).size.height * 0.40,
+                  child: _buildEmptyState(filtered: applications.isNotEmpty),
+                ),
+              ],
+            )
           : ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(15, 12, 15, 20),
-        itemCount: filtered.length,
-        itemBuilder: (context, index) {
-          return _buildApplicationCard(filtered[index]);
-        },
-      ),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(15, 12, 15, 20),
+              itemCount: filtered.length,
+              itemBuilder: (context, index) {
+                return _buildApplicationCard(filtered[index]);
+              },
+            ),
     );
   }
 
@@ -725,11 +699,8 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
               child: FutureBuilder<List<Application>>(
                 future: _applicationsFuture,
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState ==
-                      ConnectionState.waiting) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
-                    );
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
                   }
 
                   if (snapshot.hasError) {
@@ -778,9 +749,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                     children: [
                       _buildPageTitle(applications),
                       _buildFilters(applications),
-                      Expanded(
-                        child: _buildContent(applications),
-                      ),
+                      Expanded(child: _buildContent(applications)),
                     ],
                   );
                 },
@@ -789,9 +758,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: const StudentBottomNavigation(
-        currentIndex: 2,
-      ),
+      bottomNavigationBar: const StudentBottomNavigation(currentIndex: 2),
     );
   }
 }

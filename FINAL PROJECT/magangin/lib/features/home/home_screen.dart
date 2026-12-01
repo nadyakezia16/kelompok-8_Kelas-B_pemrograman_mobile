@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -501,10 +500,25 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.notifications_none, size: 25, color: navy),
           ),
           const SizedBox(width: 12),
-          const CircleAvatar(
-            radius: 23,
-            backgroundColor: Color(0xFFE2E8F4),
-            child: Icon(Icons.person, size: 28, color: secondary),
+          GestureDetector(
+            onTap: () async {
+              await context.push('/profile');
+              if (mounted) {
+                _loadProfile();
+              }
+            },
+            child: CircleAvatar(
+              radius: 23,
+              backgroundColor: const Color(0xFFE2E8F4),
+              backgroundImage: _currentProfile?.avatarUrl != null &&
+                      _currentProfile!.avatarUrl!.startsWith('http')
+                  ? NetworkImage(_currentProfile!.avatarUrl!)
+                  : null,
+              child: _currentProfile?.avatarUrl == null ||
+                      !_currentProfile!.avatarUrl!.startsWith('http')
+                  ? const Icon(Icons.person, size: 28, color: secondary)
+                  : null,
+            ),
           ),
         ],
       ),
@@ -548,10 +562,17 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           Stack(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 31,
-                backgroundColor: Color(0xFFE2E8F4),
-                child: Icon(Icons.person, size: 38, color: secondary),
+                backgroundColor: const Color(0xFFE2E8F4),
+                backgroundImage: _currentProfile?.avatarUrl != null &&
+                        _currentProfile!.avatarUrl!.startsWith('http')
+                    ? NetworkImage(_currentProfile!.avatarUrl!)
+                    : null,
+                child: _currentProfile?.avatarUrl == null ||
+                        !_currentProfile!.avatarUrl!.startsWith('http')
+                    ? const Icon(Icons.person, size: 38, color: secondary)
+                    : null,
               ),
               Positioned(
                 right: 0,
@@ -859,7 +880,27 @@ class _HomeScreenState extends State<HomeScreen> {
                       return;
                     }
 
-                    _showMessage('${item.label} belum tersedia.');
+                    if (index == 2) {
+                      await context.push('/applications');
+
+                      if (!mounted) return;
+
+                      setState(() {
+                        _selectedIndex = 0;
+                      });
+                      return;
+                    }
+
+                    if (index == 3) {
+                      await context.push('/profile');
+
+                      if (!mounted) return;
+
+                      setState(() {
+                        _selectedIndex = 0;
+                      });
+                      return;
+                    }
                   },
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

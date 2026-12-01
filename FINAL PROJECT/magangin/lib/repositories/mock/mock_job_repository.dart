@@ -5,10 +5,9 @@ import '../interfaces/preference_repository.dart';
 
 class MockJobRepository implements JobRepository {
   MockJobRepository({
-    PreferenceRepository? preferenceRepository,
-    List<Job>? sharedJobs,
-  }) : _preferenceRepository = preferenceRepository,
-       _sharedJobs = sharedJobs {
+    this._preferenceRepository,
+    this._sharedJobs,
+  }) {
     // Memasukkan data awal agar dapat langsung digunakan Company Repository.
     if (_sharedJobs != null && _sharedJobs.isEmpty) {
       _sharedJobs.addAll(_buildJobs());

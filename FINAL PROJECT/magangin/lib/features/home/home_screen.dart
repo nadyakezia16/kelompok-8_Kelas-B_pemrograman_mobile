@@ -681,7 +681,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // SECTION REKOMENDASI
-
   Widget _buildRecommendationSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -720,39 +719,47 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          height: 190,
-          child: _isLoadingJobs
-              ? const Center(child: CircularProgressIndicator(color: blue))
-              : _recommendedJobs.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Belum ada rekomendasi magang.',
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 12,
-                      color: secondary,
-                    ),
-                  ),
-                )
-              : ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(left: 20, right: 20),
-                  itemCount: _recommendedJobs.length,
-                  itemBuilder: (context, index) {
-                    return _buildRecommendationCard(_recommendedJobs[index]);
-                  },
-                  separatorBuilder: (context, index) {
-                    return const SizedBox(width: 12);
-                  },
+        if (_isLoadingJobs)
+          const SizedBox(
+            height: 120,
+            child: Center(child: CircularProgressIndicator(color: blue)),
+          )
+        else if (_recommendedJobs.isEmpty)
+          const SizedBox(
+            height: 60,
+            child: Center(
+              child: Text(
+                'Belum ada rekomendasi magang.',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12,
+                  color: secondary,
                 ),
-        ),
+              ),
+            ),
+          )
+        else
+          // Tinggi mengikuti isi kartu terpanjang (tidak dikunci lagi)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int i = 0; i < _recommendedJobs.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 12),
+                    _buildRecommendationCard(_recommendedJobs[i]),
+                  ],
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
 
   // SECTION LOWONGAN TERBARU
-
   Widget _buildLatestJobs() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),

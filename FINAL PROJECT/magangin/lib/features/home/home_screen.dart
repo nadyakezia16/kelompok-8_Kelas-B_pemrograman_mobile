@@ -471,7 +471,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildHeader() {
     return Container(
-      color: white,
+      color: background,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
         children: [
@@ -510,7 +510,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     decoration: BoxDecoration(
                       color: blue,
                       shape: BoxShape.circle,
-                      border: Border.all(color: white, width: 1.5),
+                      border: Border.all(color: background, width: 1.5),
                     ),
                   ),
                 ),

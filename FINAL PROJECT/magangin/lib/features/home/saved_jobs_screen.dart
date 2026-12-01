@@ -119,7 +119,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
 
   Widget _buildHeader() {
     return Container(
-      color: white,
+      color: background,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Row(
         children: [

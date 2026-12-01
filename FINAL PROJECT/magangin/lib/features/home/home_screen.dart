@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -519,10 +518,28 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          const CircleAvatar(
-            radius: 23,
-            backgroundColor: Color(0xFFE2E8F4),
-            child: Icon(Icons.person, size: 28, color: secondary),
+          GestureDetector(
+            onTap: () async {
+              await context.push('/profile');
+
+              if (mounted) {
+                _loadProfile();
+              }
+            },
+            child: CircleAvatar(
+              radius: 23,
+              backgroundColor: const Color(0xFFE2E8F4),
+              backgroundImage:
+                  _currentProfile?.avatarUrl != null &&
+                      _currentProfile!.avatarUrl!.startsWith('http')
+                  ? NetworkImage(_currentProfile!.avatarUrl!)
+                  : null,
+              child:
+                  _currentProfile?.avatarUrl == null ||
+                      !_currentProfile!.avatarUrl!.startsWith('http')
+                  ? const Icon(Icons.person, size: 28, color: secondary)
+                  : null,
+            ),
           ),
         ],
       ),
@@ -564,10 +581,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          const CircleAvatar(
+          CircleAvatar(
             radius: 31,
-            backgroundColor: Color(0xFFE2E8F4),
-            child: Icon(Icons.person, size: 38, color: secondary),
+            backgroundColor: const Color(0xFFE2E8F4),
+            backgroundImage:
+                _currentProfile?.avatarUrl != null &&
+                    _currentProfile!.avatarUrl!.startsWith('http')
+                ? NetworkImage(_currentProfile!.avatarUrl!)
+                : null,
+            child:
+                _currentProfile?.avatarUrl == null ||
+                    !_currentProfile!.avatarUrl!.startsWith('http')
+                ? const Icon(Icons.person, size: 38, color: secondary)
+                : null,
           ),
         ],
       ),
@@ -632,9 +658,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const SearchResultScreen(
-                      openFilterOnLoad: true,
-                    ),
+                    builder: (context) =>
+                        const SearchResultScreen(openFilterOnLoad: true),
                   ),
                 );
               },
@@ -701,26 +726,26 @@ class _HomeScreenState extends State<HomeScreen> {
               ? const Center(child: CircularProgressIndicator(color: blue))
               : _recommendedJobs.isEmpty
               ? const Center(
-            child: Text(
-              'Belum ada rekomendasi magang.',
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 12,
-                color: secondary,
-              ),
-            ),
-          )
+                  child: Text(
+                    'Belum ada rekomendasi magang.',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      color: secondary,
+                    ),
+                  ),
+                )
               : ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(left: 20, right: 20),
-            itemCount: _recommendedJobs.length,
-            itemBuilder: (context, index) {
-              return _buildRecommendationCard(_recommendedJobs[index]);
-            },
-            separatorBuilder: (context, index) {
-              return const SizedBox(width: 12);
-            },
-          ),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.only(left: 20, right: 20),
+                  itemCount: _recommendedJobs.length,
+                  itemBuilder: (context, index) {
+                    return _buildRecommendationCard(_recommendedJobs[index]);
+                  },
+                  separatorBuilder: (context, index) {
+                    return const SizedBox(width: 12);
+                  },
+                ),
         ),
       ],
     );
@@ -780,7 +805,7 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           else
             ..._latestJobs.map(
-                  (job) => Padding(
+              (job) => Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: _buildJobCard(job),
               ),
@@ -864,7 +889,27 @@ class _HomeScreenState extends State<HomeScreen> {
                       return;
                     }
 
-                    _showMessage('${item.label} belum tersedia.');
+                    if (index == 2) {
+                      await context.push('/applications');
+
+                      if (!mounted) return;
+
+                      setState(() {
+                        _selectedIndex = 0;
+                      });
+                      return;
+                    }
+
+                    if (index == 3) {
+                      await context.push('/profile');
+
+                      if (!mounted) return;
+
+                      setState(() {
+                        _selectedIndex = 0;
+                      });
+                      return;
+                    }
                   },
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -880,8 +925,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 11,
-                          fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w500,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                           color: isSelected ? blue : secondary,
                         ),
                       ),

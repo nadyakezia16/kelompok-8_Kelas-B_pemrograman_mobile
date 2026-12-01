@@ -1,12 +1,10 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_config.dart';
 import '../../models/app_notification.dart';
 import '../interfaces/notification_repository.dart';
 
-class SupabaseNotificationRepository
-    implements NotificationRepository {
+class SupabaseNotificationRepository implements NotificationRepository {
   SupabaseClient get _client => SupabaseConfig.client;
 
   String get _userId {

@@ -2,8 +2,9 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../models/document_item.dart';
@@ -91,6 +92,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
+  // Mengunggah dokumen PDF.
   Future<void> _uploadDocument(_DocumentCategory category) async {
     try {
       final files = await FilePicker.pickFiles(
@@ -98,6 +100,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         allowedExtensions: ['pdf'],
       );
 
+      // FilePicker pada versi project ini mengembalikan List<PlatformFile>.
       if (files.isEmpty) return;
 
       final selectedFile = files.first;
@@ -143,6 +146,195 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     } catch (e) {
       _showMessage('Gagal mengunggah dokumen: $e');
     }
+  }
+
+  // Membuka dokumen PDF.
+  Future<void> _viewDocument(DocumentItem document) async {
+    try {
+      final url = await context
+          .read<DocumentRepository>()
+          .getSignedUrl(document.id);
+
+      final uri = Uri.tryParse(url);
+
+      if (uri == null) {
+        _showMessage('Tautan dokumen tidak valid.');
+        return;
+      }
+
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!opened) {
+        _showMessage('Dokumen tidak dapat dibuka.');
+      }
+    } catch (e) {
+      _showMessage('Gagal membuka dokumen: $e');
+    }
+  }
+
+  // Dialog untuk mengganti nama dokumen.
+  Future<void> _renameDocument(DocumentItem document) async {
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return _RenameDocumentDialog(
+          initialName: document.name.replaceAll(
+            RegExp(r'\.pdf$', caseSensitive: false),
+            '',
+          ),
+        );
+      },
+    );
+
+    if (!mounted || newName == null || newName.trim().isEmpty) {
+      return;
+    }
+
+    var finalName = newName.trim();
+
+    if (!finalName.toLowerCase().endsWith('.pdf')) {
+      finalName = '$finalName.pdf';
+    }
+
+    try {
+      final updatedDocument = await context
+          .read<DocumentRepository>()
+          .renameDocument(
+        id: document.id,
+        name: finalName,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _documentsFuture = _loadDocuments();
+      });
+
+      _showMessage(
+        'Nama dokumen berhasil diubah menjadi ${updatedDocument.name}.',
+      );
+    } catch (e) {
+      _showMessage('Gagal mengganti nama dokumen: $e');
+    }
+  }
+
+  // Konfirmasi sebelum dokumen dihapus.
+  Future<void> _deleteDocument(DocumentItem document) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Hapus Dokumen?'),
+          content: Text(
+            'Apakah kamu yakin ingin menghapus '
+                '"${document.name}"?\n\n'
+                'Dokumen yang dihapus tidak dapat dikembalikan.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: const Text('Hapus'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || confirmed != true) return;
+
+    try {
+      await context
+          .read<DocumentRepository>()
+          .deleteDocument(document.id);
+
+      if (!mounted) return;
+
+      setState(() {
+        _documentsFuture = _loadDocuments();
+      });
+
+      _showMessage('${document.name} berhasil dihapus.');
+    } catch (e) {
+      _showMessage('Gagal menghapus dokumen: $e');
+    }
+  }
+
+  // Menu titik tiga pada setiap dokumen.
+  Widget _buildDocumentMenu(DocumentItem document) {
+    return PopupMenuButton<String>(
+      icon: const Icon(
+        Icons.more_vert,
+        color: Color(0xFF172B4D),
+      ),
+      tooltip: 'Pilihan dokumen',
+      onSelected: (value) {
+        switch (value) {
+          case 'view':
+            _viewDocument(document);
+            break;
+          case 'rename':
+            _renameDocument(document);
+            break;
+          case 'delete':
+            _deleteDocument(document);
+            break;
+        }
+      },
+      itemBuilder: (context) => [
+        const PopupMenuItem<String>(
+          value: 'view',
+          child: Row(
+            children: [
+              Icon(Icons.visibility_outlined, size: 19),
+              SizedBox(width: 12),
+              Text('Lihat'),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'rename',
+          child: Row(
+            children: [
+              Icon(Icons.edit_outlined, size: 19),
+              SizedBox(width: 12),
+              Text('Ganti nama'),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'delete',
+          child: Row(
+            children: [
+              Icon(
+                Icons.delete_outline,
+                size: 19,
+                color: Colors.red,
+              ),
+              SizedBox(width: 12),
+              Text(
+                'Hapus',
+                style: TextStyle(color: Colors.red),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildHeader() {
@@ -273,6 +465,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     );
   }
 
+  // Kartu dokumen dengan tombol titik tiga.
   Widget _buildDocumentCard(DocumentItem document) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -325,6 +518,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               ],
             ),
           ),
+          _buildDocumentMenu(document),
         ],
       ),
     );
@@ -350,7 +544,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           ),
         ),
         const SizedBox(height: 10),
-
         if (filteredDocuments.isEmpty)
           Container(
             width: double.infinity,
@@ -410,7 +603,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         children: [
           _buildVerificationCard(hasKhs),
           const SizedBox(height: 24),
-
           for (int i = 0; i < _categories.length; i++) ...[
             _buildSection(
               category: _categories[i],
@@ -419,7 +611,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             if (i != _categories.length - 1)
               const SizedBox(height: 22),
           ],
-
           const SizedBox(height: 20),
           const Text(
             'Format dokumen PDF dengan ukuran maksimal 5 MB.',
@@ -509,4 +700,70 @@ class _DocumentCategory {
     required this.description,
     required this.icon,
   });
+}
+
+// Dialog ganti nama dengan pengelolaan controller tersendiri.
+class _RenameDocumentDialog extends StatefulWidget {
+  final String initialName;
+
+  const _RenameDocumentDialog({
+    required this.initialName,
+  });
+
+  @override
+  State<_RenameDocumentDialog> createState() =>
+      _RenameDocumentDialogState();
+}
+
+class _RenameDocumentDialogState
+    extends State<_RenameDocumentDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _controller = TextEditingController(
+      text: widget.initialName,
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ganti Nama Dokumen'),
+      content: TextField(
+        controller: _controller,
+        decoration: const InputDecoration(
+          labelText: 'Nama dokumen',
+          hintText: 'Masukkan nama dokumen',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.of(context).pop();
+          },
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final name = _controller.text.trim();
+
+            if (name.isEmpty) return;
+
+            Navigator.of(context).pop(name);
+          },
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
 }

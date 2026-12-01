@@ -10,6 +10,8 @@ class Application {
   final String? cvDocumentId;
   final String? khsDocumentId;
   final String? coverLetterDocumentId;
+  final String? internshipLetterDocumentId;
+  final String? internshipProposalDocumentId;
   final String? message;
   final String status;
   final String? companyNote;
@@ -25,6 +27,8 @@ class Application {
     this.cvDocumentId,
     this.khsDocumentId,
     this.coverLetterDocumentId,
+    this.internshipLetterDocumentId,
+    this.internshipProposalDocumentId,
     this.message,
     this.status = 'sent',
     this.companyNote,
@@ -48,6 +52,10 @@ class Application {
       cvDocumentId: json['cv_document_id'] as String?,
       khsDocumentId: json['khs_document_id'] as String?,
       coverLetterDocumentId: json['cover_letter_document_id'] as String?,
+      internshipLetterDocumentId:
+          json['internship_letter_document_id'] as String?,
+      internshipProposalDocumentId:
+          json['internship_proposal_document_id'] as String?,
       message: json['message'] as String? ?? json['cover_letter'] as String?,
       status: _databaseStatusToUi(json['status'] as String? ?? 'submitted'),
       companyNote: json['company_note'] as String?,
@@ -66,6 +74,8 @@ class Application {
       'cv_document_id': cvDocumentId,
       'khs_document_id': khsDocumentId,
       'cover_letter_document_id': coverLetterDocumentId,
+      'internship_letter_document_id': internshipLetterDocumentId,
+      'internship_proposal_document_id': internshipProposalDocumentId,
       'message': message,
       'status': _uiStatusToDatabase(status),
       'company_note': companyNote,

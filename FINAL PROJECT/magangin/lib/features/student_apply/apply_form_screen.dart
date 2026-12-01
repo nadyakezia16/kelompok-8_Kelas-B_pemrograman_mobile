@@ -1,5 +1,5 @@
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -32,7 +32,7 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
   bool _isSubmitting = false;
 
   final TextEditingController _messageController =
-  TextEditingController();
+      TextEditingController();
 
   @override
   void initState() {
@@ -50,6 +50,20 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
     super.dispose();
   }
 
+  // MENCARI DOKUMEN TERBARU BERDASARKAN JENISNYA
+  DocumentItem? _findLatestDocument(
+    List<DocumentItem> documents,
+    String type,
+  ) {
+    for (final document in documents) {
+      if (document.type == type) {
+        return document;
+      }
+    }
+
+    return null;
+  }
+
   // KIRIM LAMARAN
   Future<void> _submitApplication() async {
     if (_isSubmitting ||
@@ -63,12 +77,42 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
     });
 
     try {
+      final documents = await _documentsFuture;
+
+      final internshipLetter = _findLatestDocument(
+        documents,
+        'internship_letter',
+      );
+
+      final internshipProposal = _findLatestDocument(
+        documents,
+        'internship_proposal',
+      );
+
+      final requiredDocuments = widget.job.requiredDocuments;
+
+      if (requiredDocuments.contains('internship_letter') &&
+          internshipLetter == null) {
+        throw Exception(
+          'Surat pengantar wajib diunggah sebelum melamar.',
+        );
+      }
+
+      if (requiredDocuments.contains('internship_proposal') &&
+          internshipProposal == null) {
+        throw Exception(
+          'Proposal magang wajib diunggah sebelum melamar.',
+        );
+      }
+
       final message = _messageController.text.trim();
 
       final application =
-      await context.read<ApplicationRepository>().apply(
+          await context.read<ApplicationRepository>().apply(
         jobId: widget.job.id,
         cvDocumentId: _selectedCvId!,
+        internshipLetterDocumentId: internshipLetter?.id,
+        internshipProposalDocumentId: internshipProposal?.id,
         message: message.isEmpty ? null : message,
       );
 
@@ -161,15 +205,15 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
                 radius: 17,
                 backgroundColor: AppColors.border,
                 backgroundImage:
-                avatarUrl != null && avatarUrl.isNotEmpty
-                    ? NetworkImage(avatarUrl)
-                    : null,
+                    avatarUrl != null && avatarUrl.isNotEmpty
+                        ? NetworkImage(avatarUrl)
+                        : null,
                 child: avatarUrl == null || avatarUrl.isEmpty
                     ? const Icon(
-                  Icons.person,
-                  color: AppColors.primary,
-                  size: 20,
-                )
+                        Icons.person,
+                        color: AppColors.primary,
+                        size: 20,
+                      )
                     : null,
               ),
             ],
@@ -298,15 +342,15 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
                 radius: 23,
                 backgroundColor: AppColors.background,
                 backgroundImage:
-                avatarUrl != null && avatarUrl.isNotEmpty
-                    ? NetworkImage(avatarUrl)
-                    : null,
+                    avatarUrl != null && avatarUrl.isNotEmpty
+                        ? NetworkImage(avatarUrl)
+                        : null,
                 child: avatarUrl == null || avatarUrl.isEmpty
                     ? const Icon(
-                  Icons.person,
-                  color: AppColors.primary,
-                  size: 25,
-                )
+                        Icons.person,
+                        color: AppColors.primary,
+                        size: 25,
+                      )
                     : null,
               ),
               const SizedBox(width: 13),
@@ -325,7 +369,7 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
                     const SizedBox(height: 4),
                     Text(
                       '${widget.profile.university ?? '-'}'
-                          ' • ${widget.profile.major ?? '-'}',
+                      ' • ${widget.profile.major ?? '-'}',
                       style: const TextStyle(
                         fontSize: 11,
                         color: AppColors.textSecondary,
@@ -420,10 +464,10 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
           onChanged: cvs.isEmpty
               ? null
               : (value) {
-            setState(() {
-              _selectedCvId = value;
-            });
-          },
+                  setState(() {
+                    _selectedCvId = value;
+                  });
+                },
         ),
         const Padding(
           padding: EdgeInsets.only(left: 4, top: 7),
@@ -456,7 +500,7 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
           ),
           decoration: InputDecoration(
             hintText:
-            'Ceritakan singkat ketertarikanmu pada posisi '
+                'Ceritakan singkat ketertarikanmu pada posisi '
                 '${widget.job.title} dan pengalaman relevan...',
             hintStyle: const TextStyle(
               fontSize: 13,
@@ -535,8 +579,8 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
                 SizedBox(height: 5),
                 Text(
                   'Transkrip nilai semester terakhir dari '
-                      'universitas akan dikirim bersama '
-                      'lamaranmu.',
+                  'universitas akan dikirim bersama '
+                  'lamaranmu.',
                   style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,
@@ -583,18 +627,20 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
 
   // KELENGKAPAN DOKUMEN
   Widget _buildDocumentChecklist(List<DocumentItem> documents) {
-    final hasCv = documents.any((doc) => doc.type == 'cv');
+    final hasCv = documents.any(
+      (doc) => doc.type == 'cv',
+    );
 
-    final hasKhs = documents.any((doc) => doc.type == 'khs');
+    final hasKhs = documents.any(
+      (doc) => doc.type == 'khs',
+    );
 
     final hasProposal = documents.any(
-          (doc) => doc.type == 'internship_proposal',
+      (doc) => doc.type == 'internship_proposal',
     );
 
     final hasCoverLetter = documents.any(
-          (doc) =>
-      doc.type == 'internship_letter' ||
-          doc.type == 'cover_letter',
+      (doc) => doc.type == 'internship_letter',
     );
 
     return Container(
@@ -619,7 +665,10 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
           const SizedBox(height: 15),
           _buildChecklistItem('CV siap', hasCv),
           _buildChecklistItem('KHS siap', hasKhs),
-          _buildChecklistItem('Proposal Magang siap', hasProposal),
+          _buildChecklistItem(
+            'Proposal Magang siap',
+            hasProposal,
+          ),
           _buildChecklistItem(
             'Surat Pengantar Magang dari Kampus siap',
             hasCoverLetter,
@@ -662,7 +711,7 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
               padding: EdgeInsets.only(top: 3),
               child: Text(
                 'Saya setuju data dan dokumen dibagikan '
-                    'ke perusahaan.',
+                'ke perusahaan.',
                 style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -680,8 +729,8 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
   Widget _buildSubmitButton() {
     final canSubmit =
         _agreementAccepted &&
-            _selectedCvId != null &&
-            !_isSubmitting;
+        _selectedCvId != null &&
+        !_isSubmitting;
 
     return SizedBox(
       width: double.infinity,
@@ -700,30 +749,30 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
         ),
         child: _isSubmitting
             ? const SizedBox(
-          width: 21,
-          height: 21,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: Colors.white,
-          ),
-        )
+                width: 21,
+                height: 21,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
             : const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'Kirim Lamaran',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Kirim Lamaran',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(width: 9),
+                  Icon(
+                    Icons.send_outlined,
+                    size: 17,
+                  ),
+                ],
               ),
-            ),
-            SizedBox(width: 9),
-            Icon(
-              Icons.send_outlined,
-              size: 17,
-            ),
-          ],
-        ),
       ),
     );
   }

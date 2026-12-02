@@ -1,8 +1,13 @@
 import 'package:material_ui/material_ui.dart';
-import 'detail_job_screen.dart';
-import 'saved_jobs_store.dart';
-import 'saved_jobs_screen.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/utils/job_search_matcher.dart';
+import '../../models/job.dart';
+import '../../repositories/interfaces/job_repository.dart';
+import 'detail_job_screen.dart';
+import 'job_view_mapper.dart';
+import 'saved_jobs_screen.dart';
 
 
 class SearchResultScreen extends StatefulWidget {
@@ -24,26 +29,21 @@ class SearchResultScreen extends StatefulWidget {
 
 class _SearchResultScreenState
     extends State<SearchResultScreen> {
-  final int _selectedIndex = 0;
-
-  final Set<int> _savedJobs = {};
-
   late final TextEditingController _searchController =
   TextEditingController(text: widget.query);
 
-  bool _showEmptyPreview = true;
-  bool _onlyPaid = true;
+  bool _onlyPaid = false;
 
-  final Set<String> _selectedFields = {'UI/UX Design'};
-  final Set<String> _selectedLocations = {'Jakarta'};
+  final Set<String> _selectedFields = {};
+  final Set<String> _selectedLocations = {};
   final Set<String> _selectedWorkTypes = {};
   final Set<String> _selectedDurations = {};
 
-  Set<String> _appliedFields = {'UI/UX Design'};
-  Set<String> _appliedLocations = {'Jakarta'};
+  Set<String> _appliedFields = {};
+  Set<String> _appliedLocations = {};
   Set<String> _appliedWorkTypes = {};
   Set<String> _appliedDurations = {};
-  bool _appliedOnlyPaid = true;
+  bool _appliedOnlyPaid = false;
 
   static const Color background = Color(0xFFF0F5FC);
   static const Color white = Color(0xFFFFFFFF);
@@ -56,57 +56,15 @@ class _SearchResultScreenState
   static const Color workChip = Color(0xFFE0E7FF);
   static const Color paidChip = Color(0xFFFFEDD5);
 
-  final List<Map<String, dynamic>> _jobs = [
-    {
-      'id': 101,
-      'position': 'UI/UX Designer Intern',
-      'company': 'Kreasi Digital Nusantara',
-      'location': 'Jakarta Selatan',
-      'workType': 'Hybrid',
-      'duration': '3 bulan',
-      'category': 'UI/UX Design',
-      'paid': true,
-    },
-    {
-      'id': 102,
-      'position': 'UI Designer Intern',
-      'company': 'Digital Kreatif Indonesia',
-      'location': 'Jakarta Pusat',
-      'workType': 'Onsite',
-      'duration': '4 bulan',
-      'category': 'UI/UX Design',
-      'paid': true,
-    },
-    {
-      'id': 103,
-      'position': 'Product Designer Intern',
-      'company': 'Startup Teknologi',
-      'location': 'Bandung',
-      'workType': 'Remote',
-      'duration': '6 bulan',
-      'category': 'UI/UX Design',
-      'paid': false,
-    },
-  ];
+  List<Job> _jobs = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
 
-    if (widget.showAllJobs) {
-      _selectedFields.clear();
-      _selectedLocations.clear();
-      _selectedWorkTypes.clear();
-      _selectedDurations.clear();
-
-      _appliedFields.clear();
-      _appliedLocations.clear();
-      _appliedWorkTypes.clear();
-      _appliedDurations.clear();
-
-      _onlyPaid = false;
-      _appliedOnlyPaid = false;
-    }
+    _loadJobs();
 
     if (widget.openFilterOnLoad) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -117,32 +75,38 @@ class _SearchResultScreenState
     }
   }
 
+  Future<void> _loadJobs() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
+
+    try {
+      final jobRepository = context.read<JobRepository>();
+      final jobs = await jobRepository.searchJobs();
+
+      if (!mounted) return;
+
+      setState(() {
+        _jobs = jobs;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Gagal memuat lowongan. Silakan coba lagi.';
+      });
+    }
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  void _toggleBookmark(int jobId) {
-    final job = _jobs.firstWhere(
-          (item) => item['id'] == jobId,
-    );
-
-    SavedJobsStore.toggle(job);
-
-    setState(() {
-      if (SavedJobsStore.isSaved(jobId)) {
-        _savedJobs.add(jobId);
-      } else {
-        _savedJobs.remove(jobId);
-      }
-    });
-
-    _showMessage(
-      SavedJobsStore.isSaved(jobId)
-          ? 'Lowongan berhasil disimpan.'
-          : 'Lowongan dihapus dari tersimpan.',
-    );
   }
 
   void _showMessage(String message) {
@@ -156,35 +120,30 @@ class _SearchResultScreenState
     );
   }
 
-  List<Map<String, dynamic>> get _filteredJobs {
-    final query = _searchController.text.toLowerCase();
+  String _workTypeLabel(String value) {
+    switch (value.trim().toLowerCase()) {
+      case 'remote':
+        return 'Remote';
+      case 'hybrid':
+        return 'Hybrid';
+      case 'onsite':
+        return 'Onsite';
+      default:
+        return value;
+    }
+  }
 
+  List<Job> get _filteredJobs {
     return _jobs.where((job) {
-      final matchesQuery =
-          job['position'].toString().toLowerCase().contains(query) ||
-              job['company'].toString().toLowerCase().contains(query);
-
-      final matchesLocation = _appliedLocations.isEmpty ||
-          _appliedLocations.any((location) =>
-              job['location'].toString().contains(location));
-
-      final matchesField = _appliedFields.isEmpty ||
-          _appliedFields.contains(job['category']);
-
-      final matchesWorkType = _appliedWorkTypes.isEmpty ||
-          _appliedWorkTypes.contains(job['workType']);
-
-      final matchesDuration = _appliedDurations.isEmpty ||
-          _appliedDurations.contains(job['duration']);
-
-      final matchesPaid = !_appliedOnlyPaid || job['paid'] == true;
-
-      return matchesQuery &&
-          matchesLocation &&
-          matchesField &&
-          matchesWorkType &&
-          matchesDuration &&
-          matchesPaid;
+      return JobSearchMatcher.matchesAll(
+        job: job,
+        query: _searchController.text,
+        fields: _appliedFields,
+        locations: _appliedLocations,
+        workTypes: _appliedWorkTypes,
+        durations: _appliedDurations,
+        onlyPaid: _appliedOnlyPaid,
+      );
     }).toList();
   }
 
@@ -437,10 +396,12 @@ class _SearchResultScreenState
   }
 
   // JOB CARD
-  Widget _buildJobCard(Map<String, dynamic> job) {
-    final int id = job['id'];
-    final String position = job['position'];
-    final String company = job['company'];
+  Widget _buildJobCard(Job job) {
+    final details = JobViewMapper.toDetailMap(job);
+    final String position = job.title;
+    final String company = job.company?.name.trim().isNotEmpty == true
+        ? job.company!.name
+        : 'Perusahaan';
 
     return InkWell(
       onTap: () {
@@ -448,7 +409,7 @@ class _SearchResultScreenState
           context,
           MaterialPageRoute(
             builder: (context) => DetailJobScreen(
-              job: job,
+              job: details,
             ),
           ),
         );
@@ -535,17 +496,17 @@ class _SearchResultScreenState
               runSpacing: 6,
               children: [
                 _buildChip(
-                  text: job['location'],
+                  text: job.location,
                   color: locationChip,
                   textColor: secondary,
                   icon: Icons.location_on_outlined,
                 ),
                 _buildChip(
-                  text: job['workType'],
+                  text: _workTypeLabel(job.workType),
                   color: workChip,
                   textColor: const Color(0xFF354F9B),
                 ),
-                if (job['paid'] == true)
+                if (job.isPaid)
                   _buildChip(
                     text: 'Berbayar',
                     color: paidChip,
@@ -560,11 +521,13 @@ class _SearchResultScreenState
     );
   }
 
-  // EMPTY STATE PREVIEW
-  Widget _buildEmptyPreview() {
+  Widget _buildEmptyState() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(14),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 28,
+      ),
       decoration: BoxDecoration(
         color: white,
         borderRadius: BorderRadius.circular(16),
@@ -572,110 +535,64 @@ class _SearchResultScreenState
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Pratinjau Status Kosong',
+          Container(
+            width: 66,
+            height: 66,
+            decoration: const BoxDecoration(
+              color: Color(0xFFDCE7F9),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.search_off,
+              size: 30,
+              color: navy,
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Lowongan tidak ditemukan',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: navy,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Coba ubah kata kunci atau filter pencarian '
+            'untuk menemukan lowongan yang sesuai.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 12,
+              color: secondary,
+            ),
+          ),
+          if (_activeFilterCount > 0 ||
+              _searchController.text.trim().isNotEmpty) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 42,
+              child: ElevatedButton(
+                onPressed: _resetAllFilters,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: blue,
+                  foregroundColor: white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Atur Ulang Filter',
                   style: TextStyle(
                     fontFamily: 'Poppins',
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: navy,
                   ),
                 ),
-              ),
-              TextButton(
-                onPressed: () {
-                  setState(() {
-                    _showEmptyPreview = !_showEmptyPreview;
-                  });
-                },
-                child: Text(
-                  _showEmptyPreview ? 'Sembunyikan' : 'Tampilkan',
-                  style: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: blue,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (_showEmptyPreview) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 24,
-              ),
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                children: [
-                  Container(
-                    width: 66,
-                    height: 66,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFDCE7F9),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.search_off,
-                      size: 30,
-                      color: navy,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Lowongan tidak ditemukan',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: navy,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Coba ubah kata kunci atau filter pencarian '
-                        'untuk menemukan lowongan yang sesuai.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 12,
-                      color: secondary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 42,
-                    child: ElevatedButton(
-                      onPressed: _resetAllFilters,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: blue,
-                        foregroundColor: white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: const Text(
-                        'Atur Ulang Filter',
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
           ],
@@ -1216,66 +1133,82 @@ class _SearchResultScreenState
           child: _buildHeader(),
         ),
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 16),
-            _buildSearch(),
-            const SizedBox(height: 18),
-            _buildFilterInfo(),
-            const SizedBox(height: 16),
+      body: RefreshIndicator(
+        onRefresh: _loadJobs,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 16),
+              _buildSearch(),
+              const SizedBox(height: 18),
+              _buildFilterInfo(),
+              const SizedBox(height: 16),
 
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                children: [
-                  if (jobs.isEmpty)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: const Column(
-                        children: [
-                          Icon(
-                            Icons.search_off,
-                            size: 45,
-                            color: secondary,
-                          ),
-                          SizedBox(height: 12),
-                          Text(
-                            'Lowongan tidak ditemukan',
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: navy,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ...jobs.map((job) {
-                      return Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: 12,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  children: [
+                    if (_isLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(
+                          child: CircularProgressIndicator(color: blue),
                         ),
-                        child: _buildJobCard(job),
-                      );
-                    }),
-                ],
+                      )
+                    else if (_errorMessage != null)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              size: 40,
+                              color: secondary,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              _errorMessage!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 14,
+                                color: navy,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            ElevatedButton(
+                              onPressed: _loadJobs,
+                              child: const Text('Coba Lagi'),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (jobs.isEmpty)
+                      _buildEmptyState()
+                    else
+                      ...jobs.map((job) {
+                        return Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: 12,
+                          ),
+                          child: _buildJobCard(job),
+                        );
+                      }),
+                  ],
+                ),
               ),
-            ),
 
-            const SizedBox(height: 8),
-            _buildEmptyPreview(),
-            const SizedBox(height: 24),
-          ],
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: _buildBottomNavigation(),

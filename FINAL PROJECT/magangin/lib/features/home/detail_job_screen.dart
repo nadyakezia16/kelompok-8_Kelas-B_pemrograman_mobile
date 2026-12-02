@@ -1,7 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/utils/khs_verification_helper.dart';
+import '../../models/company.dart';
+import '../../models/document_item.dart';
+import '../../models/job.dart';
+import '../../models/profile.dart';
+import '../../repositories/interfaces/auth_repository.dart';
+import '../../repositories/interfaces/document_repository.dart';
+import '../../repositories/interfaces/job_repository.dart';
 import '../../repositories/interfaces/saved_job_repository.dart';
+import '../student_apply/apply_form_screen.dart';
+import '../student_apply/documents_screen.dart';
 
 class DetailJobScreen extends StatefulWidget {
   final Map<String, dynamic>? job;
@@ -16,6 +26,12 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
   bool _isSaved = false;
   bool _isSaving = false;
   bool _isLoadingSavedStatus = true;
+  bool _isLoadingEligibility = true;
+
+  List<DocumentItem> _documents = const [];
+  Profile? _currentProfile;
+  Job? _resolvedJob;
+  String? _eligibilityErrorMessage;
 
   static const Color background = Color(0xFFF0F5FC);
   static const Color white = Color(0xFFFFFFFF);
@@ -51,6 +67,195 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
   void initState() {
     super.initState();
     _loadSavedStatus();
+    _loadApplyEligibility();
+  }
+
+  Future<void> _loadApplyEligibility() async {
+    DocumentRepository? documentRepository;
+    AuthRepository? authRepository;
+    JobRepository? jobRepository;
+
+    try {
+      documentRepository = context.read<DocumentRepository>();
+    } catch (_) {}
+
+    try {
+      authRepository = context.read<AuthRepository>();
+    } catch (_) {}
+
+    try {
+      jobRepository = context.read<JobRepository>();
+    } catch (_) {}
+
+    List<DocumentItem> documents = const [];
+    Profile? profile;
+    Job? resolvedJob;
+    String? eligibilityErrorMessage;
+
+    if (documentRepository != null) {
+      try {
+        documents = await documentRepository.listMyDocuments();
+      } catch (e) {
+        debugPrint('Gagal memeriksa dokumen: $e');
+        eligibilityErrorMessage ??=
+            'Dokumen gagal dimuat. Silakan coba muat ulang sebelum melamar.';
+      }
+    }
+
+    if (authRepository != null) {
+      try {
+        profile = await authRepository.currentProfile();
+      } catch (e) {
+        debugPrint('Gagal memuat profil mahasiswa: $e');
+        eligibilityErrorMessage ??=
+            'Profil mahasiswa gagal dimuat. Silakan coba muat ulang.';
+      }
+    }
+
+    final jobId = _jobId;
+    if (jobRepository != null) {
+      if (jobId == null || jobId.isEmpty) {
+        eligibilityErrorMessage ??= 'Data lowongan gagal dimuat.';
+      } else {
+        try {
+          resolvedJob = await jobRepository.getJob(jobId);
+          if (resolvedJob == null) {
+            eligibilityErrorMessage ??= 'Data lowongan gagal dimuat.';
+          }
+        } catch (e) {
+          debugPrint('Gagal memuat detail lowongan: $e');
+          eligibilityErrorMessage ??= 'Data lowongan gagal dimuat.';
+        }
+      }
+    } else if (widget.job?['requiredDocuments'] is! List) {
+      eligibilityErrorMessage ??= 'Data lowongan gagal dimuat.';
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      _documents = documents;
+      _currentProfile = profile;
+      _resolvedJob = resolvedJob;
+      _eligibilityErrorMessage = eligibilityErrorMessage;
+      _isLoadingEligibility = false;
+    });
+  }
+
+  Future<void> _openDocumentsScreen() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const DocumentsScreen()),
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _isLoadingEligibility = true;
+    });
+
+    await _loadApplyEligibility();
+  }
+
+  int _parseDurationMonths(String raw) {
+    final match = RegExp(r'\d+').firstMatch(raw);
+    return int.tryParse(match?.group(0) ?? '') ?? 3;
+  }
+
+  Job? _fallbackJobFromMap() {
+    final id = _jobId;
+    if (id == null || id.isEmpty) return null;
+
+    return Job(
+      id: id,
+      companyId: '',
+      company: Company(
+        id: '',
+        name: _company,
+        location: _location,
+        industry: _category,
+      ),
+      title: _position,
+      category: _category,
+      location: _location,
+      workType: _workType.trim().toLowerCase(),
+      durationMonths: _parseDurationMonths(_duration),
+      isPaid: _isPaid,
+      description: widget.job?['description']?.toString() ?? '',
+      qualifications: List<String>.from(
+        widget.job?['qualifications'] as List? ?? const [],
+      ),
+      benefits: List<String>.from(widget.job?['benefits'] as List? ?? const []),
+      requiredDocuments: List<String>.from(
+        widget.job?['requiredDocuments'] as List? ?? const [],
+      ),
+      createdAt: DateTime.now(),
+    );
+  }
+
+  ApplyValidationResult _validateApplyRequirements() {
+    final job = _resolvedJob ?? _fallbackJobFromMap();
+    final requiredDocuments = job?.requiredDocuments ?? const <String>[];
+
+    return KhsVerificationHelper.validateApplicationRequirements(
+      requiredDocuments: requiredDocuments,
+      documents: _documents,
+      profile: _currentProfile,
+    );
+  }
+
+  Future<void> _handleApplyPressed() async {
+    if (_isLoadingEligibility) return;
+
+    if (_eligibilityErrorMessage != null) {
+      _showMessage(_eligibilityErrorMessage!);
+      return;
+    }
+
+    final validation = _validateApplyRequirements();
+    final blockedDoc = validation.firstBlockedDocument;
+
+    if (blockedDoc != null) {
+      if (blockedDoc.isMissing) {
+        await _openDocumentsScreen();
+        return;
+      }
+
+      _showMessage(
+        validation.documentBlockingMessage!,
+        action: blockedDoc.isSupportedType
+            ? SnackBarAction(
+                label: 'Dokumen Saya',
+                onPressed: _openDocumentsScreen,
+              )
+            : null,
+      );
+      return;
+    }
+
+    if (!validation.isProfileVerified) {
+      _showMessage(validation.profileBlockingMessage!);
+      return;
+    }
+
+    final job = _resolvedJob ?? _fallbackJobFromMap();
+    final profile = _currentProfile;
+
+    if (job == null || profile == null) {
+      _showMessage('Informasi lowongan atau profil tidak tersedia.');
+      return;
+    }
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ApplyFormScreen(job: job, profile: profile),
+      ),
+    );
+
+    if (mounted) {
+      await _loadApplyEligibility();
+    }
   }
 
   Future<void> _loadSavedStatus() async {
@@ -128,10 +333,11 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
     }
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {SnackBarAction? action}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message, style: const TextStyle(fontFamily: 'Poppins')),
+        action: action,
       ),
     );
   }
@@ -609,8 +815,91 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
     );
   }
 
-  // KHS WARNING
+  // PERINGATAN PERSYARATAN MELAMAR
   Widget _buildKhsWarning() {
+    if (_isLoadingEligibility) {
+      return const SizedBox.shrink();
+    }
+
+    late final String message;
+    late final String actionLabel;
+    late final VoidCallback onAction;
+
+    if (_eligibilityErrorMessage != null) {
+      message = _eligibilityErrorMessage!;
+      actionLabel = 'Coba Lagi';
+      onAction = () {
+        setState(() {
+          _isLoadingEligibility = true;
+        });
+        _loadApplyEligibility();
+      };
+    } else {
+      final validation = _validateApplyRequirements();
+      if (validation.canProceed) {
+        return const SizedBox.shrink();
+      }
+
+      final blockedDoc = validation.firstBlockedDocument;
+
+      if (blockedDoc != null) {
+        if (!blockedDoc.isSupportedType) {
+          message = validation.documentBlockingMessage!;
+          actionLabel = 'Muat Ulang';
+          onAction = () {
+            setState(() {
+              _isLoadingEligibility = true;
+            });
+            _loadApplyEligibility();
+          };
+        } else {
+          switch (blockedDoc.status) {
+            case KhsStatus.notUploaded:
+              message =
+                  'Unggah ${blockedDoc.label} terlebih dahulu untuk melamar';
+              actionLabel = blockedDoc.type == 'khs'
+                  ? 'Unggah KHS'
+                  : 'Unggah Dokumen';
+              onAction = _openDocumentsScreen;
+              break;
+            case KhsStatus.pending:
+              message = '${blockedDoc.label} kamu sedang menunggu verifikasi';
+              actionLabel = blockedDoc.type == 'khs'
+                  ? 'Lihat KHS'
+                  : 'Lihat Dokumen';
+              onAction = _openDocumentsScreen;
+              break;
+            case KhsStatus.rejected:
+              message = '${blockedDoc.label} ditolak, silakan unggah ulang';
+              actionLabel = 'Unggah Ulang';
+              onAction = _openDocumentsScreen;
+              break;
+            case KhsStatus.unknown:
+              message =
+                  'Status verifikasi ${blockedDoc.label} tidak valid, periksa dokumen';
+              actionLabel = 'Lihat Dokumen';
+              onAction = _openDocumentsScreen;
+              break;
+            case KhsStatus.verified:
+              message = '';
+              actionLabel = 'Lihat Dokumen';
+              onAction = _openDocumentsScreen;
+              break;
+          }
+        }
+      } else {
+        final profileStatusLabel = _currentProfile == null
+            ? 'Belum Terverifikasi'
+            : KhsVerificationHelper.profileStatusLabel(
+                _currentProfile!.verificationStatus,
+              );
+        message =
+            'Profil $profileStatusLabel • Akun mahasiswa belum terverifikasi';
+        actionLabel = 'Lihat Dokumen';
+        onAction = _openDocumentsScreen;
+      }
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
@@ -622,10 +911,10 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
         children: [
           const Icon(Icons.info_outline, size: 17, color: blue),
           const SizedBox(width: 7),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Verifikasi KHS dulu untuk melamar',
-              style: TextStyle(
+              message,
+              style: const TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
@@ -634,17 +923,15 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
             ),
           ),
           TextButton(
-            onPressed: () {
-              _showMessage('Silakan unggah KHS terlebih dahulu.');
-            },
+            onPressed: onAction,
             style: TextButton.styleFrom(
               padding: EdgeInsets.zero,
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text(
-              'Unggah KHS',
-              style: TextStyle(
+            child: Text(
+              actionLabel,
+              style: const TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -659,6 +946,9 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
 
   // BOTTOM APPLY BUTTON
   Widget _buildBottomBar() {
+    final warning = _buildKhsWarning();
+    final hasWarning = warning is! SizedBox;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       decoration: const BoxDecoration(
@@ -670,15 +960,12 @@ class _DetailJobScreenState extends State<DetailJobScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildKhsWarning(),
-            const SizedBox(height: 7),
+            if (hasWarning) ...[warning, const SizedBox(height: 7)],
             SizedBox(
               width: double.infinity,
               height: 42,
               child: ElevatedButton(
-                onPressed: () {
-                  _showMessage('Verifikasi KHS diperlukan sebelum melamar.');
-                },
+                onPressed: _isLoadingEligibility ? null : _handleApplyPressed,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: blue,
                   foregroundColor: white,

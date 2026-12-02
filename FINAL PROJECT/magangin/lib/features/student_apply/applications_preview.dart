@@ -156,7 +156,7 @@ class _PreviewApplicationRepository implements ApplicationRepository {
   @override
   Future<Application> apply({
     required String jobId,
-    required String cvDocumentId,
+    String? cvDocumentId,
     String? coverLetterDocumentId,
     String? internshipLetterDocumentId,
     String? internshipProposalDocumentId,

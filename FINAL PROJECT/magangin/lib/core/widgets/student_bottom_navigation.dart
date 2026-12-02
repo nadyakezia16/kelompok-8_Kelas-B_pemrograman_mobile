@@ -1,5 +1,5 @@
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 class StudentBottomNavigation extends StatelessWidget {
@@ -55,8 +55,8 @@ class StudentBottomNavigation extends StatelessWidget {
           ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 68,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 68),
           child: Row(
             children: List.generate(items.length, (index) {
               final item = items[index];
@@ -65,27 +65,33 @@ class StudentBottomNavigation extends StatelessWidget {
               return Expanded(
                 child: InkWell(
                   onTap: () => _onTap(context, index),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        selected ? item.activeIcon : item.icon,
-                        size: 24,
-                        color: selected ? blue : secondary,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        item.label,
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: 11,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          selected ? item.activeIcon : item.icon,
+                          size: 24,
                           color: selected ? blue : secondary,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 11,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: selected ? blue : secondary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );

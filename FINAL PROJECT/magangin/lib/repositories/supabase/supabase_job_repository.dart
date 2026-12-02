@@ -2,6 +2,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_config.dart';
+import '../../core/utils/job_search_matcher.dart';
 import '../../models/company.dart';
 import '../../models/job.dart';
 import '../interfaces/job_repository.dart';
@@ -25,16 +26,12 @@ class SupabaseJobRepository implements JobRepository {
         .select(_jobSelect)
         .eq('status', 'published');
 
-    if (query != null && query.trim().isNotEmpty) {
-      request = request.ilike('title', '%${query.trim()}%');
-    }
-
     if (category != null && category.isNotEmpty) {
       request = request.eq('category', category);
     }
 
     if (location != null && location.isNotEmpty) {
-      request = request.ilike('location', '%$location%');
+      request = request.ilike('location', '%${location.trim()}%');
     }
 
     if (workType != null && workType.isNotEmpty) {
@@ -54,8 +51,16 @@ class SupabaseJobRepository implements JobRepository {
       ascending: false,
     );
 
-    return (response as List)
+    final jobs = (response as List)
         .map((item) => Job.fromJson(item))
+        .toList();
+
+    if (JobSearchMatcher.normalize(query).isEmpty) {
+      return jobs;
+    }
+
+    return jobs
+        .where((job) => JobSearchMatcher.matchesQuery(job, query))
         .toList();
   }
 

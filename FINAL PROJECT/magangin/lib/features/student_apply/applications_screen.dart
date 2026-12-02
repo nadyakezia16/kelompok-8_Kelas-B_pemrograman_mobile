@@ -298,47 +298,50 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
   }
 
   Widget _buildFilters(List<Application> applications) {
-    return SizedBox(
-      height: 43,
-      child: ListView.separated(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 43),
+      child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 15),
         scrollDirection: Axis.horizontal,
-        itemCount: _filters.length,
-        separatorBuilder: (context, index) {
-          return const SizedBox(width: 7);
-        },
-        itemBuilder: (context, index) {
-          final filter = _filters[index];
-          final selected = _selectedStatus == filter.value;
+        child: Row(
+          children: List.generate(_filters.length, (index) {
+            final filter = _filters[index];
+            final selected = _selectedStatus == filter.value;
 
-          final count = _countStatus(applications, filter.value);
+            final count = _countStatus(applications, filter.value);
 
-          return ChoiceChip(
-            selected: selected,
-            showCheckmark: false,
-            label: Text(
-              '${filter.label} ($count)',
-              style: TextStyle(
-                color: selected ? Colors.white : AppColors.textSecondary,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
+            return Padding(
+              padding: EdgeInsets.only(
+                right: index == _filters.length - 1 ? 0 : 7,
               ),
-            ),
-            selectedColor: AppColors.button,
-            backgroundColor: Colors.white,
-            side: BorderSide(
-              color: selected ? AppColors.button : AppColors.border,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            onSelected: (value) {
-              setState(() {
-                _selectedStatus = filter.value;
-              });
-            },
-          );
-        },
+              child: ChoiceChip(
+                selected: selected,
+                showCheckmark: false,
+                label: Text(
+                  '${filter.label} ($count)',
+                  style: TextStyle(
+                    color: selected ? Colors.white : AppColors.textSecondary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                selectedColor: AppColors.button,
+                backgroundColor: Colors.white,
+                side: BorderSide(
+                  color: selected ? AppColors.button : AppColors.border,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                onSelected: (value) {
+                  setState(() {
+                    _selectedStatus = filter.value;
+                  });
+                },
+              ),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -664,26 +667,35 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
   Widget _buildContent(List<Application> applications) {
     final filtered = _filteredApplications(applications);
 
-    return RefreshIndicator(
-      onRefresh: _refreshApplications,
-      child: filtered.isEmpty
-          ? ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.40,
-                  child: _buildEmptyState(filtered: applications.isNotEmpty),
-                ),
-              ],
-            )
-          : ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(15, 12, 15, 20),
-              itemCount: filtered.length,
-              itemBuilder: (context, index) {
-                return _buildApplicationCard(filtered[index]);
-              },
+    if (filtered.isNotEmpty) {
+      return RefreshIndicator(
+        onRefresh: _refreshApplications,
+        child: ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(15, 12, 15, 20),
+          itemCount: filtered.length,
+          itemBuilder: (context, index) {
+            return _buildApplicationCard(filtered[index]);
+          },
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return RefreshIndicator(
+          onRefresh: _refreshApplications,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: _buildEmptyState(filtered: applications.isNotEmpty),
+              ),
             ),
+          ),
+        );
+      },
     );
   }
 
@@ -705,39 +717,41 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
 
                   if (snapshot.hasError) {
                     return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.error_outline,
-                              color: AppColors.error,
-                              size: 42,
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Gagal memuat lamaran.',
-                              style: TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.bold,
+                      child: SingleChildScrollView(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                color: AppColors.error,
+                                size: 42,
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '${snapshot.error}',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 11,
+                              const SizedBox(height: 12),
+                              const Text(
+                                'Gagal memuat lamaran.',
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            ElevatedButton(
-                              onPressed: _refreshApplications,
-                              child: const Text('Coba Lagi'),
-                            ),
-                          ],
+                              const SizedBox(height: 6),
+                              Text(
+                                '${snapshot.error}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              ElevatedButton(
+                                onPressed: _refreshApplications,
+                                child: const Text('Coba Lagi'),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     );

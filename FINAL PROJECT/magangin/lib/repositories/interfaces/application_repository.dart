@@ -1,10 +1,10 @@
-﻿import '../../models/application.dart';
+import '../../models/application.dart';
 import '../../models/status_history.dart';
 
 abstract class ApplicationRepository {
   Future<Application> apply({
     required String jobId,
-    required String cvDocumentId,
+    String? cvDocumentId,
     String? coverLetterDocumentId,
     String? internshipLetterDocumentId,
     String? internshipProposalDocumentId,

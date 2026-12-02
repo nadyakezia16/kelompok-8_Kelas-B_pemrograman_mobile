@@ -1,24 +1,21 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/khs_verification_helper.dart';
 import '../../models/job.dart';
 import '../../models/profile.dart';
 import '../../models/document_item.dart';
 import '../../repositories/interfaces/document_repository.dart';
 import '../../repositories/interfaces/application_repository.dart';
+import 'documents_screen.dart';
 import 'submitted_application_screen.dart';
 
 class ApplyFormScreen extends StatefulWidget {
   final Job job;
   final Profile profile;
 
-  const ApplyFormScreen({
-    super.key,
-    required this.job,
-    required this.profile,
-  });
+  const ApplyFormScreen({super.key, required this.job, required this.profile});
 
   @override
   State<ApplyFormScreen> createState() => _ApplyFormScreenState();
@@ -31,8 +28,7 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
   bool _agreementAccepted = false;
   bool _isSubmitting = false;
 
-  final TextEditingController _messageController =
-      TextEditingController();
+  final TextEditingController _messageController = TextEditingController();
 
   @override
   void initState() {
@@ -50,25 +46,26 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
     super.dispose();
   }
 
-  // MENCARI DOKUMEN TERBARU BERDASARKAN JENISNYA
-  DocumentItem? _findLatestDocument(
-    List<DocumentItem> documents,
-    String type,
-  ) {
-    for (final document in documents) {
-      if (document.type == type) {
-        return document;
-      }
-    }
+  bool get _isCvRequired => KhsVerificationHelper.normalizeRequiredDocuments(
+    widget.job.requiredDocuments,
+  ).contains('cv');
 
-    return null;
+  Future<void> _openDocumentsScreen() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const DocumentsScreen()),
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _selectedCvId = null;
+      _documentsFuture = _loadDocuments();
+    });
   }
 
   // KIRIM LAMARAN
   Future<void> _submitApplication() async {
-    if (_isSubmitting ||
-        _selectedCvId == null ||
-        !_agreementAccepted) {
+    if (_isSubmitting || !_agreementAccepted) {
       return;
     }
 
@@ -77,48 +74,98 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
     });
 
     try {
-      final documents = await _documentsFuture;
+      final documentRepository = context.read<DocumentRepository>();
+      final applicationRepository = context.read<ApplicationRepository>();
+      final documents = await documentRepository.listMyDocuments();
+      final requiredDocuments =
+          KhsVerificationHelper.normalizeRequiredDocuments(
+            widget.job.requiredDocuments,
+          );
 
-      final internshipLetter = _findLatestDocument(
-        documents,
-        'internship_letter',
+      final latestCv = KhsVerificationHelper.findLatestByType(documents, 'cv');
+      final latestCvStatus = KhsVerificationHelper.resolveDocumentStatus(
+        latestCv,
       );
+      final validSelectedCvId =
+          (_selectedCvId != null &&
+              latestCv != null &&
+              _selectedCvId == latestCv.id &&
+              latestCvStatus == KhsStatus.verified)
+          ? _selectedCvId
+          : null;
 
-      final internshipProposal = _findLatestDocument(
-        documents,
-        'internship_proposal',
-      );
-
-      final requiredDocuments = widget.job.requiredDocuments;
-
-      if (requiredDocuments.contains('internship_letter') &&
-          internshipLetter == null) {
-        throw Exception(
-          'Surat pengantar wajib diunggah sebelum melamar.',
-        );
+      if (mounted && _selectedCvId != validSelectedCvId) {
+        setState(() {
+          _selectedCvId = validSelectedCvId;
+        });
       }
 
-      if (requiredDocuments.contains('internship_proposal') &&
-          internshipProposal == null) {
-        throw Exception(
-          'Proposal magang wajib diunggah sebelum melamar.',
-        );
+      final selectedDocumentIds = <String, String?>{
+        if (requiredDocuments.contains('cv') && validSelectedCvId != null)
+          'cv': validSelectedCvId,
+      };
+
+      final validation = KhsVerificationHelper.validateApplicationRequirements(
+        requiredDocuments: requiredDocuments,
+        documents: documents,
+        profile: widget.profile,
+        selectedDocumentIds: selectedDocumentIds,
+      );
+
+      if (validation.hasMissingRequiredDocuments) {
+        if (!mounted) return;
+        setState(() {
+          _isSubmitting = false;
+        });
+
+        await _openDocumentsScreen();
+        return;
       }
+
+      final blockingMessage = validation.blockingMessage;
+      if (blockingMessage != null) {
+        throw Exception(blockingMessage);
+      }
+
+      if (requiredDocuments.contains('cv') && validSelectedCvId == null) {
+        throw Exception('Silakan pilih CV terbaru yang sudah terverifikasi.');
+      }
+
+      final resolvedCvId = requiredDocuments.contains('cv')
+          ? validSelectedCvId
+          : KhsVerificationHelper.resolveVerifiedLatestOptionalDocumentId(
+              documents: documents,
+              type: 'cv',
+              requestedDocumentId: validSelectedCvId,
+            );
+
+      final internshipLetterId =
+          KhsVerificationHelper.resolveVerifiedLatestOptionalDocumentId(
+            documents: documents,
+            type: 'internship_letter',
+            autoAttachLatest: requiredDocuments.contains('internship_letter'),
+          );
+
+      final internshipProposalId =
+          KhsVerificationHelper.resolveVerifiedLatestOptionalDocumentId(
+            documents: documents,
+            type: 'internship_proposal',
+            autoAttachLatest: requiredDocuments.contains('internship_proposal'),
+          );
 
       final message = _messageController.text.trim();
 
-      final application =
-          await context.read<ApplicationRepository>().apply(
+      final application = await applicationRepository.apply(
         jobId: widget.job.id,
-        cvDocumentId: _selectedCvId!,
-        internshipLetterDocumentId: internshipLetter?.id,
-        internshipProposalDocumentId: internshipProposal?.id,
+        cvDocumentId: resolvedCvId,
+        internshipLetterDocumentId: internshipLetterId,
+        internshipProposalDocumentId: internshipProposalId,
         message: message.isEmpty ? null : message,
       );
 
       if (!mounted) return;
 
-      Navigator.pushReplacement(
+      await Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => SubmittedApplicationScreen(
@@ -134,6 +181,11 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
         SnackBar(
           content: Text('Gagal mengirim lamaran: $error'),
           backgroundColor: Colors.red,
+          action: SnackBarAction(
+            label: 'Dokumen Saya',
+            textColor: Colors.white,
+            onPressed: _openDocumentsScreen,
+          ),
         ),
       );
     } finally {
@@ -204,10 +256,9 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
               CircleAvatar(
                 radius: 17,
                 backgroundColor: AppColors.border,
-                backgroundImage:
-                    avatarUrl != null && avatarUrl.isNotEmpty
-                        ? NetworkImage(avatarUrl)
-                        : null,
+                backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+                    ? NetworkImage(avatarUrl)
+                    : null,
                 child: avatarUrl == null || avatarUrl.isEmpty
                     ? const Icon(
                         Icons.person,
@@ -225,8 +276,7 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
 
   // KARTU INFORMASI LOWONGAN
   Widget _buildJobCard() {
-    final companyName =
-        widget.job.company?.name ?? 'Perusahaan';
+    final companyName = widget.job.company?.name ?? 'Perusahaan';
 
     return Container(
       padding: const EdgeInsets.all(15),
@@ -341,10 +391,9 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
               CircleAvatar(
                 radius: 23,
                 backgroundColor: AppColors.background,
-                backgroundImage:
-                    avatarUrl != null && avatarUrl.isNotEmpty
-                        ? NetworkImage(avatarUrl)
-                        : null,
+                backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+                    ? NetworkImage(avatarUrl)
+                    : null,
                 child: avatarUrl == null || avatarUrl.isEmpty
                     ? const Icon(
                         Icons.person,
@@ -398,30 +447,114 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
   }
 
   // DROPDOWN CV
-  Widget _buildCvDropdown(List<DocumentItem> cvs) {
+  Widget _buildCvDropdown(List<DocumentItem> documents) {
+    final isCvRequired = _isCvRequired;
+    final latestCv = KhsVerificationHelper.findLatestByType(documents, 'cv');
+    final cvStatus = KhsVerificationHelper.resolveDocumentStatus(latestCv);
+    final latestVerifiedCv =
+        (latestCv != null && cvStatus == KhsStatus.verified) ? latestCv : null;
+
+    final currentValue =
+        (latestVerifiedCv != null && _selectedCvId == latestVerifiedCv.id)
+        ? _selectedCvId
+        : null;
+
+    final List<DropdownMenuItem<String?>> items = [
+      if (!isCvRequired)
+        const DropdownMenuItem<String?>(
+          value: null,
+          child: Text(
+            'Tidak melampirkan CV (opsional)',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+        ),
+      if (latestVerifiedCv != null)
+        DropdownMenuItem<String?>(
+          value: latestVerifiedCv.id,
+          child: Text(
+            latestVerifiedCv.name,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, color: AppColors.primary),
+          ),
+        ),
+    ];
+
+    final String hintText;
+    if (isCvRequired) {
+      if (latestCv == null) {
+        hintText = 'Belum ada CV';
+      } else if (latestVerifiedCv == null) {
+        hintText = 'CV terbaru belum terverifikasi';
+      } else {
+        hintText = 'Pilih dokumen CV';
+      }
+    } else {
+      hintText = latestVerifiedCv == null
+          ? 'Opsional — tidak wajib melampirkan CV'
+          : 'Pilih CV opsional';
+    }
+
+    final String helperText;
+    if (isCvRequired) {
+      switch (cvStatus) {
+        case KhsStatus.verified:
+          helperText = 'CV terbaru terverifikasi • Format PDF, maksimal 5 MB';
+          break;
+        case KhsStatus.pending:
+          helperText =
+              'CV terbaru (${latestCv!.name}) masih menunggu verifikasi. CV lama tidak dapat digunakan.';
+          break;
+        case KhsStatus.rejected:
+          final reason = latestCv?.rejectionReason?.trim();
+          helperText = reason != null && reason.isNotEmpty
+              ? 'CV terbaru ditolak ($reason). Unggah ulang CV di Dokumen Saya.'
+              : 'CV terbaru ditolak. Unggah ulang CV di Dokumen Saya.';
+          break;
+        case KhsStatus.unknown:
+          helperText = 'Status verifikasi CV terbaru tidak valid. Periksa dokumen di Dokumen Saya.';
+          break;
+        case KhsStatus.notUploaded:
+          helperText =
+              'Unggah dan verifikasi CV terlebih dahulu di Dokumen Saya.';
+          break;
+      }
+    } else if (latestVerifiedCv != null) {
+      helperText =
+          'Opsional — hanya CV terbaru terverifikasi yang dapat dilampirkan.';
+    } else if (latestCv == null) {
+      helperText = 'CV tidak diwajibkan untuk lowongan ini.';
+    } else {
+      helperText =
+          'CV tidak diwajibkan. CV terbaru berstatus ${KhsVerificationHelper.documentStatusLabel(cvStatus).toLowerCase()} sehingga tidak dilampirkan.';
+    }
+
+    final canInteract = items.isNotEmpty;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            _buildSectionTitle('Pilih CV'),
-            const Text(
-              ' *',
-              style: TextStyle(
-                color: Colors.red,
-                fontSize: 14,
-              ),
+            _buildSectionTitle(
+              isCvRequired ? 'Pilih CV' : 'Pilih CV (Opsional)',
             ),
+            if (isCvRequired)
+              const Text(
+                ' *',
+                style: TextStyle(color: Colors.red, fontSize: 14),
+              ),
           ],
         ),
         const SizedBox(height: 9),
-        DropdownButtonFormField<String>(
-          initialValue: _selectedCvId,
+        DropdownButtonFormField<String?>(
+          key: ValueKey(
+            '${isCvRequired}_${currentValue}_${latestVerifiedCv?.id}',
+          ),
+          initialValue: currentValue,
           isExpanded: true,
           decoration: InputDecoration(
-            hintText: cvs.isEmpty
-                ? 'Belum ada CV'
-                : 'Pilih dokumen CV',
+            hintText: hintText,
             filled: true,
             fillColor: Colors.white,
             contentPadding: const EdgeInsets.symmetric(
@@ -430,38 +563,19 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: AppColors.border,
-              ),
+              borderSide: const BorderSide(color: AppColors.border),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: AppColors.border,
-              ),
+              borderSide: const BorderSide(color: AppColors.border),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: AppColors.button,
-                width: 1.5,
-              ),
+              borderSide: const BorderSide(color: AppColors.button, width: 1.5),
             ),
           ),
-          items: cvs.map((document) {
-            return DropdownMenuItem<String>(
-              value: document.id,
-              child: Text(
-                document.name,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.primary,
-                ),
-              ),
-            );
-          }).toList(),
-          onChanged: cvs.isEmpty
+          items: items,
+          onChanged: !canInteract
               ? null
               : (value) {
                   setState(() {
@@ -469,13 +583,15 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
                   });
                 },
         ),
-        const Padding(
-          padding: EdgeInsets.only(left: 4, top: 7),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, top: 7),
           child: Text(
-            'Format PDF, maksimal 5 MB',
+            helperText,
             style: TextStyle(
               fontSize: 11,
-              color: AppColors.textSecondary,
+              color: (isCvRequired && latestVerifiedCv == null)
+                  ? AppColors.error
+                  : AppColors.textSecondary,
             ),
           ),
         ),
@@ -494,10 +610,7 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
           controller: _messageController,
           maxLines: 4,
           maxLength: 500,
-          style: const TextStyle(
-            fontSize: 13,
-            color: AppColors.primary,
-          ),
+          style: const TextStyle(fontSize: 13, color: AppColors.primary),
           decoration: InputDecoration(
             hintText:
                 'Ceritakan singkat ketertarikanmu pada posisi '
@@ -513,22 +626,15 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
             counterStyle: const TextStyle(fontSize: 10),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(13),
-              borderSide: const BorderSide(
-                color: AppColors.border,
-              ),
+              borderSide: const BorderSide(color: AppColors.border),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(13),
-              borderSide: const BorderSide(
-                color: AppColors.border,
-              ),
+              borderSide: const BorderSide(color: AppColors.border),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(13),
-              borderSide: const BorderSide(
-                color: AppColors.button,
-                width: 1.4,
-              ),
+              borderSide: const BorderSide(color: AppColors.button, width: 1.4),
             ),
           ),
         ),
@@ -543,9 +649,7 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFFE7EEFF),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFD1DEFF),
-        ),
+        border: Border.all(color: const Color(0xFFD1DEFF)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -557,11 +661,7 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
               color: Colors.white,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.school,
-              color: AppColors.button,
-              size: 21,
-            ),
+            child: const Icon(Icons.school, color: AppColors.button, size: 21),
           ),
           const SizedBox(width: 11),
           const Expanded(
@@ -602,22 +702,15 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
       child: Row(
         children: [
           Icon(
-            isAvailable
-                ? Icons.check_circle
-                : Icons.info_outline,
-            color: isAvailable
-                ? AppColors.button
-                : AppColors.textSecondary,
+            isAvailable ? Icons.check_circle : Icons.info_outline,
+            color: isAvailable ? AppColors.button : AppColors.textSecondary,
             size: 17,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.primary,
-              ),
+              style: const TextStyle(fontSize: 13, color: AppColors.primary),
             ),
           ),
         ],
@@ -627,20 +720,14 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
 
   // KELENGKAPAN DOKUMEN
   Widget _buildDocumentChecklist(List<DocumentItem> documents) {
-    final hasCv = documents.any(
-      (doc) => doc.type == 'cv',
+    final requiredDocuments = KhsVerificationHelper.normalizeRequiredDocuments(
+      widget.job.requiredDocuments,
     );
 
-    final hasKhs = documents.any(
-      (doc) => doc.type == 'khs',
-    );
-
-    final hasProposal = documents.any(
-      (doc) => doc.type == 'internship_proposal',
-    );
-
-    final hasCoverLetter = documents.any(
-      (doc) => doc.type == 'internship_letter',
+    final validation = KhsVerificationHelper.validateApplicationRequirements(
+      requiredDocuments: requiredDocuments,
+      documents: documents,
+      profile: widget.profile,
     );
 
     return Container(
@@ -663,16 +750,18 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
             ),
           ),
           const SizedBox(height: 15),
-          _buildChecklistItem('CV siap', hasCv),
-          _buildChecklistItem('KHS siap', hasKhs),
-          _buildChecklistItem(
-            'Proposal Magang siap',
-            hasProposal,
-          ),
-          _buildChecklistItem(
-            'Surat Pengantar Magang dari Kampus siap',
-            hasCoverLetter,
-          ),
+          for (final check in validation.checks)
+            _buildChecklistItem(
+              check.isSupportedType
+                  ? '${check.label} (${KhsVerificationHelper.documentStatusLabel(check.status).toLowerCase()})'
+                  : '${check.label} (jenis dokumen tidak didukung)',
+              check.isSatisfied,
+            ),
+          if (validation.checks.isEmpty)
+            const Text(
+              'Lowongan ini tidak mensyaratkan dokumen wajib.',
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
         ],
       ),
     );
@@ -727,10 +816,7 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
 
   // TOMBOL KIRIM
   Widget _buildSubmitButton() {
-    final canSubmit =
-        _agreementAccepted &&
-        _selectedCvId != null &&
-        !_isSubmitting;
+    final canSubmit = _agreementAccepted && !_isSubmitting;
 
     return SizedBox(
       width: double.infinity,
@@ -761,16 +847,10 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
                 children: [
                   Text(
                     'Kirim Lamaran',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                   ),
                   SizedBox(width: 9),
-                  Icon(
-                    Icons.send_outlined,
-                    size: 17,
-                  ),
+                  Icon(Icons.send_outlined, size: 17),
                 ],
               ),
       ),
@@ -789,12 +869,9 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
             child: FutureBuilder<List<DocumentItem>>(
               future: _documentsFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.button,
-                    ),
+                    child: CircularProgressIndicator(color: AppColors.button),
                   );
                 }
 
@@ -812,28 +889,26 @@ class _ApplyFormScreenState extends State<ApplyFormScreen> {
 
                 final documents = snapshot.data ?? [];
 
-                final cvs = documents
-                    .where((doc) => doc.type == 'cv')
-                    .toList();
+                final isKhsRequired =
+                    KhsVerificationHelper.normalizeRequiredDocuments(
+                      widget.job.requiredDocuments,
+                    ).contains('khs');
 
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    12,
-                    12,
-                    12,
-                    20,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
                   children: [
                     _buildJobCard(),
                     const SizedBox(height: 16),
                     _buildApplicantCard(),
                     const SizedBox(height: 19),
-                    _buildCvDropdown(cvs),
+                    _buildCvDropdown(documents),
                     const SizedBox(height: 19),
                     _buildMessageSection(),
                     const SizedBox(height: 16),
-                    _buildKhsInformation(),
-                    const SizedBox(height: 16),
+                    if (isKhsRequired) ...[
+                      _buildKhsInformation(),
+                      const SizedBox(height: 16),
+                    ],
                     _buildDocumentChecklist(documents),
                     const SizedBox(height: 17),
                     _buildAgreement(),

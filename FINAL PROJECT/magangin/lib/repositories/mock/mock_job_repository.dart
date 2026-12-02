@@ -1,13 +1,11 @@
+import '../../core/utils/job_search_matcher.dart';
 import '../../models/company.dart';
 import '../../models/job.dart';
 import '../interfaces/job_repository.dart';
 import '../interfaces/preference_repository.dart';
 
 class MockJobRepository implements JobRepository {
-  MockJobRepository({
-    this._preferenceRepository,
-    this._sharedJobs,
-  }) {
+  MockJobRepository({this._preferenceRepository, this._sharedJobs}) {
     // Memasukkan data awal agar dapat langsung digunakan Company Repository.
     if (_sharedJobs != null && _sharedJobs.isEmpty) {
       _sharedJobs.addAll(_buildJobs());
@@ -110,6 +108,7 @@ class MockJobRepository implements JobRepository {
         'hybrid',
         3,
         true,
+        requiredDocuments: const ['cv'],
       ),
       _createJob(
         'job-002',
@@ -120,6 +119,7 @@ class MockJobRepository implements JobRepository {
         'onsite',
         3,
         true,
+        requiredDocuments: const ['cv', 'khs'],
       ),
       _createJob(
         'job-003',
@@ -130,6 +130,7 @@ class MockJobRepository implements JobRepository {
         'remote',
         6,
         true,
+        requiredDocuments: const ['cv'],
       ),
       _createJob(
         'job-004',
@@ -140,6 +141,7 @@ class MockJobRepository implements JobRepository {
         'hybrid',
         3,
         false,
+        requiredDocuments: const [],
       ),
       _createJob(
         'job-005',
@@ -150,6 +152,7 @@ class MockJobRepository implements JobRepository {
         'onsite',
         6,
         true,
+        requiredDocuments: const ['cv', 'khs', 'internship_letter'],
       ),
       _createJob(
         'job-006',
@@ -160,6 +163,7 @@ class MockJobRepository implements JobRepository {
         'remote',
         3,
         true,
+        requiredDocuments: const ['cv', 'khs'],
       ),
       _createJob(
         'job-007',
@@ -170,6 +174,7 @@ class MockJobRepository implements JobRepository {
         'remote',
         3,
         false,
+        requiredDocuments: const ['cv'],
       ),
       _createJob(
         'job-008',
@@ -180,6 +185,7 @@ class MockJobRepository implements JobRepository {
         'hybrid',
         3,
         true,
+        requiredDocuments: const ['cv', 'internship_proposal'],
       ),
       _createJob(
         'job-009',
@@ -190,6 +196,7 @@ class MockJobRepository implements JobRepository {
         'onsite',
         6,
         true,
+        requiredDocuments: const ['cv', 'khs', 'internship_letter'],
       ),
       _createJob(
         'job-010',
@@ -200,6 +207,7 @@ class MockJobRepository implements JobRepository {
         'hybrid',
         3,
         true,
+        requiredDocuments: const ['cv', 'khs'],
       ),
       _createJob(
         'job-011',
@@ -210,6 +218,7 @@ class MockJobRepository implements JobRepository {
         'remote',
         6,
         true,
+        requiredDocuments: const ['cv'],
       ),
       _createJob(
         'job-012',
@@ -220,6 +229,7 @@ class MockJobRepository implements JobRepository {
         'onsite',
         3,
         false,
+        requiredDocuments: const ['cv', 'internship_letter'],
       ),
       _createJob(
         'job-013',
@@ -230,6 +240,7 @@ class MockJobRepository implements JobRepository {
         'hybrid',
         3,
         true,
+        requiredDocuments: const ['cv'],
       ),
       _createJob(
         'job-014',
@@ -240,6 +251,7 @@ class MockJobRepository implements JobRepository {
         'onsite',
         3,
         false,
+        requiredDocuments: const [],
       ),
       _createJob(
         'job-015',
@@ -250,6 +262,7 @@ class MockJobRepository implements JobRepository {
         'onsite',
         6,
         true,
+        requiredDocuments: const ['cv', 'khs', 'internship_proposal'],
       ),
       _createJob(
         'job-016',
@@ -260,6 +273,7 @@ class MockJobRepository implements JobRepository {
         'hybrid',
         3,
         true,
+        requiredDocuments: const ['cv'],
       ),
       _createJob(
         'job-017',
@@ -270,6 +284,12 @@ class MockJobRepository implements JobRepository {
         'onsite',
         6,
         false,
+        requiredDocuments: const [
+          'cv',
+          'khs',
+          'internship_proposal',
+          'internship_letter',
+        ],
       ),
       _createJob(
         'job-018',
@@ -280,6 +300,7 @@ class MockJobRepository implements JobRepository {
         'remote',
         3,
         true,
+        requiredDocuments: const ['cv'],
       ),
       _createJob(
         'job-019',
@@ -290,6 +311,7 @@ class MockJobRepository implements JobRepository {
         'hybrid',
         3,
         true,
+        requiredDocuments: const ['cv', 'khs'],
       ),
       _createJob(
         'job-020',
@@ -300,6 +322,7 @@ class MockJobRepository implements JobRepository {
         'remote',
         6,
         true,
+        requiredDocuments: const ['cv'],
       ),
     ];
   }
@@ -312,8 +335,9 @@ class MockJobRepository implements JobRepository {
     String location,
     String workType,
     int durationMonths,
-    bool isPaid,
-  ) {
+    bool isPaid, {
+    List<String> requiredDocuments = const [],
+  }) {
     return Job(
       id: id,
       companyId: companyId,
@@ -333,6 +357,7 @@ class MockJobRepository implements JobRepository {
         'Memiliki ketertarikan pada bidang $category',
       ],
       benefits: ['Pengalaman kerja', 'Bimbingan mentor', 'Sertifikat magang'],
+      requiredDocuments: requiredDocuments,
       deadline: DateTime.now().add(const Duration(days: 30)),
       status: 'open',
       createdAt: DateTime.now(),
@@ -349,23 +374,25 @@ class MockJobRepository implements JobRepository {
     bool? isPaid,
   }) async {
     return _jobs.where((job) {
-      final searchText = query?.toLowerCase().trim() ?? '';
-
-      final matchesQuery =
-          searchText.isEmpty ||
-          job.title.toLowerCase().contains(searchText) ||
-          job.category.toLowerCase().contains(searchText) ||
-          (job.company?.name.toLowerCase().contains(searchText) ?? false);
+      final matchesQuery = JobSearchMatcher.matchesQuery(job, query);
 
       final matchesCategory =
           category == null ||
-          job.category.toLowerCase().contains(category.toLowerCase());
+          category.trim().isEmpty ||
+          JobSearchMatcher.normalize(job.category)
+              .contains(JobSearchMatcher.normalize(category));
 
       final matchesLocation =
           location == null ||
-          job.location.toLowerCase().contains(location.toLowerCase());
+          location.trim().isEmpty ||
+          JobSearchMatcher.normalize(job.location)
+              .contains(JobSearchMatcher.normalize(location));
 
-      final matchesWorkType = workType == null || job.workType == workType;
+      final matchesWorkType =
+          workType == null ||
+          workType.trim().isEmpty ||
+          JobSearchMatcher.normalize(job.workType) ==
+              JobSearchMatcher.normalize(workType);
 
       final matchesDuration =
           durationMonths == null || job.durationMonths == durationMonths;

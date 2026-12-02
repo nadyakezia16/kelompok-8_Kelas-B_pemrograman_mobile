@@ -1,4 +1,3 @@
-
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
@@ -68,31 +67,22 @@ List<SingleChildWidget> get repositoryProviders {
     );
 
     return [
-      Provider<MockAuthRepository>(
-        create: (_) => MockAuthRepository(),
-      ),
+      Provider<MockAuthRepository>(create: (_) => MockAuthRepository()),
       Provider<AuthRepository>(
         create: (context) => context.read<MockAuthRepository>(),
       ),
-      Provider<ProfileRepository>(
-        create: (_) => MockProfileRepository(),
-      ),
-      Provider<PreferenceRepository>.value(
-        value: preferenceRepository,
-      ),
-      Provider<JobRepository>.value(
-        value: mockJobRepository,
-      ),
-      Provider<SavedJobRepository>(
-        create: (_) => MockSavedJobRepository(),
-      ),
-      Provider<DocumentRepository>(
-        create: (_) => MockDocumentRepository(),
-      ),
+      Provider<ProfileRepository>(create: (_) => MockProfileRepository()),
+      Provider<PreferenceRepository>.value(value: preferenceRepository),
+      Provider<JobRepository>.value(value: mockJobRepository),
+      Provider<SavedJobRepository>(create: (_) => MockSavedJobRepository()),
+      Provider<DocumentRepository>(create: (_) => MockDocumentRepository()),
       Provider<ApplicationRepository>(
-        create: (_) => MockApplicationRepository(
+        create: (context) => MockApplicationRepository(
           sharedApplications: sharedApplications,
           sharedHistory: sharedHistory,
+          documentRepository: context.read<DocumentRepository>(),
+          authRepository: context.read<AuthRepository>(),
+          jobRepository: mockJobRepository,
         ),
       ),
       Provider<CompanyRepository>(
@@ -103,9 +93,7 @@ List<SingleChildWidget> get repositoryProviders {
           sharedHistory: sharedHistory,
         ),
       ),
-      Provider<AdminRepository>(
-        create: (_) => MockAdminRepository(),
-      ),
+      Provider<AdminRepository>(create: (_) => MockAdminRepository()),
       Provider<NotificationRepository>(
         create: (_) => MockNotificationRepository(),
       ),
@@ -130,35 +118,21 @@ List<SingleChildWidget> get repositoryProviders {
 
     // Auth repository menggunakan FcmService.
     Provider<AuthRepository>(
-      create: (context) => SupabaseAuthRepository(
-        context.read<FcmService>(),
-      ),
+      create: (context) => SupabaseAuthRepository(context.read<FcmService>()),
     ),
 
-    Provider<ProfileRepository>(
-      create: (_) => SupabaseProfileRepository(),
-    ),
+    Provider<ProfileRepository>(create: (_) => SupabaseProfileRepository()),
     Provider<PreferenceRepository>(
       create: (_) => SupabasePreferenceRepository(),
     ),
-    Provider<JobRepository>(
-      create: (_) => SupabaseJobRepository(),
-    ),
-    Provider<SavedJobRepository>(
-      create: (_) => SupabaseSavedJobRepository(),
-    ),
-    Provider<DocumentRepository>(
-      create: (_) => SupabaseDocumentRepository(),
-    ),
+    Provider<JobRepository>(create: (_) => SupabaseJobRepository()),
+    Provider<SavedJobRepository>(create: (_) => SupabaseSavedJobRepository()),
+    Provider<DocumentRepository>(create: (_) => SupabaseDocumentRepository()),
     Provider<ApplicationRepository>(
       create: (_) => SupabaseApplicationRepository(),
     ),
-    Provider<CompanyRepository>(
-      create: (_) => SupabaseCompanyRepository(),
-    ),
-    Provider<AdminRepository>(
-      create: (_) => SupabaseAdminRepository(),
-    ),
+    Provider<CompanyRepository>(create: (_) => SupabaseCompanyRepository()),
+    Provider<AdminRepository>(create: (_) => SupabaseAdminRepository()),
     Provider<NotificationRepository>(
       create: (_) => SupabaseNotificationRepository(),
     ),

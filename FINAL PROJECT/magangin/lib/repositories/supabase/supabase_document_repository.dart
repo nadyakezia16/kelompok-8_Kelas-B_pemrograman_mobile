@@ -41,7 +41,9 @@ class SupabaseDocumentRepository implements DocumentRepository {
       request = request.eq('document_type', type);
     }
 
-    final response = await request.order('created_at', ascending: false);
+    final response = await request
+        .order('created_at', ascending: false)
+        .order('id', ascending: false);
 
     return (response as List)
         .map(
